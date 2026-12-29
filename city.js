@@ -220,12 +220,17 @@ function collide(o,r){// препятствия
 export function cityClamp(p){const q=p.pos;
  if(q.z<12.3||(G.gateOpen<.85&&q.z<13)){clampArena(p);if(G.gateOpen<.85)q.z=Math.min(q.z,q.z<13?12.25:q.z);if(q.z>12.3&&Math.abs(q.x)>1.6)q.z=12.3}
  else if(q.z<18.9){q.x=clamp(q.x,-1.65,1.65);if(G.gateOpen<.85)q.z=Math.max(q.z,13)}
- else{let best=1e9,bx=q.x,bz=q.z;for(const[a,b,d,e]of WALK){const x=clamp(q.x,a,d),z=clamp(q.z,b,e),l=(x-q.x)**2+(z-q.z)**2;if(l<best){best=l;bx=x;bz=z}}q.x=bx;q.z=bz;collide(q,.4)}}
+ else{let best=1e9,bx=q.x,bz=q.z;for(const[a,b,d,e]of WALK){const x=clamp(q.x,a,d),z=clamp(q.z,b,e),l=(x-q.x)**2+(z-q.z)**2;if(l<best){best=l;bx=x;bz=z}}q.x=bx;q.z=bz;collide(q,.4)}
+ if(G.explore&&G.inCity)for(let pass=0;pass<N_;pass++)for(const npc of NPC){
+  let dx=q.x-npc.x,dz=q.z-npc.z,d=Math.hypot(dx,dz);
+  if(d>=CAMERA_MIN_DISTANCE)continue;
+  if(d<.001){dx=Math.cos(npc.ph||0);dz=Math.sin(npc.ph||0);d=1}
+  q.x=npc.x+dx/d*CAMERA_MIN_DISTANCE;q.z=npc.z+dz/d*CAMERA_MIN_DISTANCE;
+ }}
 function freeSpot(){let x=0,z=30;for(let i=0;i<20;i++){const w=WAY[Math.random()*WAY.length|0];x=w[0]+R(-2,2);z=w[1]+R(-2,2);if(!solids.some(q=>x>q[0]-2&&x<q[2]+2&&z>q[1]-2&&z<q[3]+2)&&!dummies.some(d=>Math.hypot(d.x-x,d.z-z)<3))break}return[x,z]}
-const NPC_MIN_DISTANCE=1.3,CAMERA_MIN_DISTANCE=2.2;
+const NPC_MIN_DISTANCE=1.3,CAMERA_MIN_DISTANCE=1.1;
 function separateNpcBodies(count){
- const active=NPC.slice(0,count);
- const crowd=active.concat(crewPos.map(o=>({x:o.x,z:o.z,crew:true})));
+ const crowd=NPC.slice(0,count).filter(p=>p.kind==='citizen'||p.kind==='legion');
  for(let pass=0;pass<8;pass++){
   for(let i=0;i<crowd.length;i++)for(let j=i+1;j<crowd.length;j++){
    const a=crowd[i],b=crowd[j];
@@ -233,28 +238,16 @@ function separateNpcBodies(count){
    if(d>=NPC_MIN_DISTANCE)continue;
    const actualDistance=d;
    if(d<.001){dx=Math.cos(i*2.399+j*.743);dz=Math.sin(i*2.399+j*.743);d=1}
-   const push=(NPC_MIN_DISTANCE-actualDistance)*(a.crew||b.crew?1:.5);
-   if(!a.crew){a.x+=dx/d*push;a.z+=dz/d*push;collide(a,.45)}
-   if(!b.crew){b.x-=dx/d*push;b.z-=dz/d*push;collide(b,.45)}
-  }
-  if(G.P)for(const p of active){
-   let dx=p.x-G.P.pos.x,dz=p.z-G.P.pos.z,d=Math.hypot(dx,dz);
-   if(d<CAMERA_MIN_DISTANCE){
-    if(d<.001){dx=Math.cos(p.ph||0);dz=Math.sin(p.ph||0);d=1}
-    p.x+=dx/d*(CAMERA_MIN_DISTANCE-d);
-    p.z+=dz/d*(CAMERA_MIN_DISTANCE-d);
-    collide(p,.45);
-   }
+   const push=(NPC_MIN_DISTANCE-actualDistance)*.5;
+   a.x+=dx/d*push;a.z+=dz/d*push;collide(a,.45);
+   b.x-=dx/d*push;b.z-=dz/d*push;collide(b,.45);
   }
  }
 }
 function moveNpc(p,dt){p.moving=false;
  if(!p.vel){p.vel=new THREE.Vector3();p.amp=0}
  const fade=to=>p.amp+=(to-p.amp)*Math.min(1,8*dt),turnTo=(a,k)=>{const d=a-p.yaw;p.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,k*dt)};
- const near=G.explore&&G.inCity&&G.P?Math.hypot(G.P.pos.x-p.x,G.P.pos.z-p.z):99;
  if(p.kind==='merchant'||p.kind==='herald'||p.kind==='guard'){p.wave=Math.max(0,(p.wave||0)-dt);p.vel.set(0,0,0);p.moving=false;fade(0);return}
- if(near<2.2){p.vel.lerp(VZERO,1-Math.pow(.9,dt*60));p.x+=p.vel.x*dt;p.z+=p.vel.z*dt;collide(p,.45);
-  const v=p.vel.length();p.walk+=v*dt;p.moving=v>.05;fade(v/p.speed);p.tm=0;p.sx=undefined;return}
  if(p.wait>0){p.wait-=dt;p.vel.set(0,0,0);fade(0);p.tm=0;p.sx=undefined;return}
  let dx=p.tx-p.x,dz=p.tz-p.z,d=Math.hypot(dx,dz);
  if(d<.5){fade(0);if(p.path){p.i=(p.i+1)%p.path.length;p.tx=p.path[p.i][0]+p.off[0];p.tz=p.path[p.i][1]+p.off[1]}else{const w=WAY[Math.random()*WAY.length|0];p.tx=w[0]+R(-1.2,1.2);p.tz=w[1]+R(-1.2,1.2);p.wait=R(0,3)}return}
