@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Gladiator: Colosseum</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1c120c;color:#f3e3c3;font:16px Georgia,serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}div{box-sizing:border-box}
+#vig{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 0 30%,#700000cc,transparent 22%),radial-gradient(circle at 100% 72%,#700000cc,transparent 25%),radial-gradient(circle at 80% 0,#600000aa,transparent 20%),radial-gradient(ellipse,transparent 40%,#9a0000 100%)}
+.bar{position:fixed;width:30vw;max-width:260px;height:18px;background:#0008;border:1px solid #a9823f}
+.bar i{display:block;height:100%}.bar span{position:absolute;inset:0;text-align:center;font-size:13px;white-space:nowrap}
+.txt{position:fixed;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 4px #000;white-space:pre-line}
+.btn{position:fixed;width:72px;height:72px;border-radius:50%;background:#3b160acc;border:2px solid #a9823f;display:flex;align-items:center;justify-content:center;font-size:14px;text-align:center}
+#joy{position:fixed;left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:#fff2}
+#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fff7}
+#menu{position:fixed;inset:0;background:#160c07ee;display:flex;flex-direction:column;align-items:center;gap:8px;overflow:auto;touch-action:pan-y;padding:16px;text-align:center}
+#menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
+button{font:18px Georgia,serif;background:#6e1d0e;color:#f3e3c3;border:2px solid #a9823f;padding:8px 24px;cursor:pointer;min-width:220px}
+@media (orientation:landscape) and (max-height:500px){#big{top:20%!important;font-size:22px!important}#note{top:50%!important;font-size:20px!important}#joy{left:max(24px,env(safe-area-inset-left))}}
+@media (orientation:landscape){#wide{display:none}}
+#joy{left:max(20px,env(safe-area-inset-left))!important}
+#atk{width:96px;height:96px;right:18px!important;bottom:22px!important;font-size:18px}
+#blk{width:80px;height:80px;right:126px!important;bottom:18px!important}
+#dod{width:68px;height:68px;right:30px!important;bottom:130px!important}
+#kick{width:68px;height:68px;right:122px!important;bottom:112px!important}
+#take{right:34px!important;bottom:210px!important}
+#bash{display:none!important}
+.pc #joy,.pc #atk,.pc #blk,.pc #dod,.pc #kick,.pc #take{display:none!important}
+h1{margin:4px;font-size:clamp(24px,6vw,46px);color:#d9ae5f}
+</style></head><body>
+<div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 55%,#1a0800aa 110%)"></div>
+<div id="vig"></div>
+<div class="bar" style="left:12px;top:12px"><i id="hp" style="background:#a5160c"></i><span>HP</span></div>
+<div class="bar" style="left:12px;top:36px"><i id="st" style="background:#3f7d2c"></i><span>Выносливость</span></div>
+<div class="bar" style="right:12px;top:12px"><i id="ehp" style="background:#a5160c"></i><span id="ename"></span></div>
+<div class="txt" id="info" style="top:62px"></div>
+<div class="txt" id="big" style="top:28%;font-size:30px"></div>
+<div class="txt" id="note" style="top:58%;font-size:26px;color:#ffd36b"></div>
+<div id="joy"><div id="knob"></div></div>
+<div class="btn" id="atk" style="right:16px;bottom:24px">Атака</div>
+<div class="btn" id="blk" style="right:100px;bottom:16px">Блок</div>
+<div class="btn" id="dod" style="right:24px;bottom:108px">Уклон</div>
+<div class="btn" id="bash" style="right:104px;bottom:100px">Толчок</div>
+<div class="btn" id="kick" style="right:104px;bottom:184px">Пинок</div>
+<div class="btn" id="take" style="right:24px;bottom:196px">Взять</div>
+<div id="menu"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="./main.js"></script>
+</body></html>
