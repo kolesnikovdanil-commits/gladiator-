@@ -12,9 +12,19 @@ canvas{display:block}div{box-sizing:border-box}
 .btn{position:fixed;width:72px;height:72px;border-radius:50%;background:#3b160acc;border:2px solid #a9823f;display:flex;align-items:center;justify-content:center;font-size:14px;text-align:center}
 #joy{position:fixed;left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:#fff2}
 #knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fff7}
-#menu{position:fixed;inset:0;background:#160c07ee;display:flex;flex-direction:column;align-items:center;gap:8px;overflow:auto;touch-action:pan-y;padding:16px;text-align:center}
+#menu{position:fixed;inset:0;background:radial-gradient(ellipse at center,#3b2415f5,#100905f8 78%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:auto;touch-action:pan-y;padding:24px 16px;text-align:center;z-index:20}
 #menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
-button{font:18px Georgia,serif;background:#6e1d0e;color:#f3e3c3;border:2px solid #a9823f;padding:8px 24px;cursor:pointer;min-width:220px}
+button{font:18px Georgia,serif;background:linear-gradient(#7d3318,#45180e);color:#f3e3c3;border:2px solid #bd9852;padding:10px 24px;cursor:pointer;min-width:220px;box-shadow:0 3px 10px #0008}
+button:active{filter:brightness(1.2)}
+#menu h1{color:#e8c477;text-shadow:0 2px 3px #000,0 0 18px #b77624;letter-spacing:.04em}
+.main-menu-status{font-size:clamp(18px,4vw,25px);color:#f0d7a1}
+#main-menu-actions{display:flex;flex-direction:column;align-items:center;gap:12px}
+#main-menu-actions button:first-child{min-width:min(82vw,360px);padding:16px 28px;background:linear-gradient(#d0a54b,#8a511d);border-color:#f1d88e;color:#241407;font-size:clamp(20px,5vw,27px);font-weight:bold}
+#pause-btn{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:1000;width:58px;height:58px;min-width:58px;padding:0;border:2px solid #e8c477;border-radius:12px;background:#241407eF;color:#ffe5a2;font-size:24px;font-weight:bold;touch-action:manipulation;box-shadow:0 3px 12px #000c}
+#pause-menu{position:fixed;inset:0;z-index:1100;display:none;align-items:center;justify-content:center;padding:20px;background:#090604aa;touch-action:auto}
+#pause-menu[aria-hidden="false"]{display:flex}
+#pause-menu-dialog{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(100%,420px);padding:28px 20px;border:2px solid #bd9852;border-radius:12px;background:linear-gradient(145deg,#392414f5,#140b06f7);box-shadow:0 12px 40px #000c;text-align:center}
+#pause-menu h2{margin:0 0 8px;color:#e8c477;font-size:clamp(28px,7vw,40px);letter-spacing:.08em;text-shadow:0 2px 4px #000}
 .shop-wallet{font-size:clamp(16px,2.4vw,21px);color:#ffd36b}
 .shop-message{color:#ffd36b;max-width:900px}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;width:min(100%,980px);flex:none}
@@ -54,7 +64,24 @@ h1{margin:4px;font-size:clamp(24px,6vw,46px);color:#d9ae5f}
 <div class="btn" id="bash" style="right:104px;bottom:100px">Толчок</div>
 <div class="btn" id="kick" style="right:104px;bottom:184px">Пинок</div>
 <div class="btn" id="take" style="right:24px;bottom:196px">Взять</div>
-<div id="menu"></div>
+<div id="menu">
+<h1>Gladiator: Colosseum</h1>
+<div class="main-menu-status">Бой <span id="round-display">1</span> из 50</div>
+<div id="main-menu-actions">
+<button id="continue-btn" type="button">Продолжить / В бой</button>
+<button id="new-game-btn" type="button">Новая игра (сброс прогресса)</button>
+<button id="sound-btn" type="button">Звук: Вкл/Выкл</button>
+</div>
+</div>
+<button id="pause-btn" type="button" aria-label="Пауза" aria-controls="pause-menu">❚❚</button>
+<div id="pause-menu" aria-hidden="true">
+<div id="pause-menu-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+<h2 id="pause-title">ПАУЗА</h2>
+<button id="resume-btn" type="button">Продолжить</button>
+<button id="pause-sound-btn" type="button">Звук: Вкл/Выкл</button>
+<button id="to-main-menu-btn" type="button">В главное меню</button>
+</div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module" src="./main.js"></script>
 </body></html>
