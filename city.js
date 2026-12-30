@@ -303,7 +303,7 @@ function drawNpcs(dt,count){npcCount=count;const t=performance.now()/1000;
  for(const m of NALL){const per=m===nEyes||m===nLeg||m===nFoot||m===nArm?2:1;m.count=count*per;m.instanceMatrix.needsUpdate=true}}
 export function closeGate(){$('menu').style.display='none';G.closing=true;G.gateGoal=0;gateSound()}
 export function openCity(){drawBoard();G.gateGoal=1;G.leftArena=false;G.closing=false;gateSound();roar(3)}
-export function resetCity(){G.gateGoal=G.gateOpen=0;G.closing=false;G.leftArena=false;port.position.y=0;act.style.display='none';drawBoard()}
+export function resetCity(){G.gateGoal=G.gateOpen=0;G.closing=false;G.leftArena=false;port.position.y=0;act.style.display='none';drawBoard();G.round.add(arenaChest);arenaChest.position.set(9,0,-8.5);arenaChest.rotation.set(0,0,0);arenaChest.scale.set(1,1,1);arenaChest.visible=true;chestLid.rotation.set(0,0,0)}
 export function reward(){const c=40+G.S.round*10;G.S.coins=(G.S.coins||0)+c;G.S.hpf=clamp(G.P.hp/G.P.max,.35,1);G.S.gore=G.P.gore.slice();G.S.sharp=0;G.S.fed=0;return c}
 let hintT=0;
 export function cityTick(dt,real){const t=performance.now()/1000;
@@ -486,6 +486,13 @@ function extraTick(dt,real){const t=performance.now()/1000;
 // ===== Персонал арены, носилки, лазарет =====
 let crewGen=null,hospital=null;
 const crewPos=[];
+const arenaChest=new THREE.Group(),chestLid=new THREE.Group();
+D(box,0x6b4a2a,0,.3,0,1,.6,.8,arenaChest);
+D(box,0x55331a,0,.12,.42,1.08,.12,.08,arenaChest);
+chestLid.position.set(0,.58,-.4);
+D(box,0x7a5a30,0,.14,.4,1.08,.28,.8,chestLid);
+for(const x of[-.36,.36])D(box,0xa67c2a,x,.14,.4,.06,.28,.82,chestLid);
+arenaChest.add(chestLid);
 D(box,0x1a0f08,-12.8,1.2,0,.25,2.4,2,scene);
 for(const z of[-1.15,1.15])D(box,0x6b4a2a,-12.7,1.3,z,.3,2.6,.25,scene);
 D(box,0x6b4a2a,-12.7,2.65,0,.3,.25,2.6,scene);
@@ -543,6 +550,57 @@ export function*cleaners(){yield*pause(4.5);G.corpse=null;
  yield*pause(1.6,t=>{const k=Math.min(1,t/1.6);loads.forEach((L,n)=>{const to=V(0,.04,G.E.split?(n?.6:-.45):0),yaw=L.yaw-s.rotation.y;L.c.position.lerpVectors(L.a,to,k);L.c.position.y+=Math.sin(k*3.14)*.35;L.c.rotation.y=L.r+Math.atan2(Math.sin(yaw-L.r),Math.cos(yaw-L.r))*k})});
  yield*pause(1,t=>lift(.4+.45*Math.min(1,t)));u.path=[[-12.4,0]];yield*walk([u],1.8);
  G.round.remove(s);loads.forEach(L=>L.c.visible=false);G.E.skins&&G.E.skins.forEach(o=>o.m.visible=false)}
+function weaponsOnGround(){return G.items}
+function*collectWeapons(w){
+ let state='find',item;
+ while(state!=='done')switch(state){
+  case'find':
+   if(weaponsOnGround().length===0){state='done';break}
+   item=weaponsOnGround().reduce((closest,it)=>!closest||it.mesh.position.distanceToSquared(w.position)<closest.mesh.position.distanceToSquared(w.position)?it:closest,null);
+   state=item?'approach':'done';break;
+  case'approach':
+   yield*walk([{o:w,path:[[item.mesh.position.x,item.mesh.position.z]]}],3.6);
+   state=weaponsOnGround().includes(item)?'bend':'find';break;
+  case'bend':
+   yield*pause(.35,t=>{const k=Math.min(1,t/.35);w.top.rotation.x=-.22*k;w.limbs[2].rotation.x=w.limbs[3].rotation.x=-.6*k});
+   if(!weaponsOnGround().includes(item)){state='raise';break}
+   state='pickup';break;
+  case'pickup':{
+   const mesh=item.mesh,start=mesh.position.clone(),startRotation=mesh.rotation.clone(),target=V(0,0,0);
+   yield*pause(.5,t=>{const p=Math.min(1,t/.5),k=p*p*(3-2*p);target.set(.3,.82,.05);w.top.localToWorld(target);G.round.worldToLocal(target);mesh.position.lerpVectors(start,target,k);mesh.rotation.x=startRotation.x+(Math.PI/2-startRotation.x)*k;
+    w.top.rotation.x=-.22*(1-p);w.limbs[2].rotation.x=w.limbs[3].rotation.x=-.6*(1-p)});
+   const index=weaponsOnGround().indexOf(item);if(index!==-1)weaponsOnGround().splice(index,1);
+   G.bodies=G.bodies.filter(body=>body.item!==item);G.round.remove(mesh);state='raise';break}
+  case'raise':
+   yield*pause(.3,t=>{const k=Math.min(1,t/.3);w.top.rotation.x=-.22*(1-k);w.limbs[2].rotation.x=w.limbs[3].rotation.x=-.6*(1-k)});
+   state='find';break;
+ }}
+function*carryArenaChest(w){
+ let state='approach';
+ while(state!=='done')switch(state){
+  case'approach':
+   if(weaponsOnGround().length!==0){yield*collectWeapons(w);break}
+   yield*walk([{o:w,path:[[arenaChest.position.x,arenaChest.position.z+1.25]]}],3.2);
+   state=weaponsOnGround().length===0?'bend':'approach';break;
+  case'bend':
+   if(weaponsOnGround().length!==0){state='approach';break}
+   yield*pause(.45,t=>{const k=Math.min(1,t/.45);w.top.rotation.x=-.24*k;w.limbs[2].rotation.x=w.limbs[3].rotation.x=-.65*k;chestLid.rotation.x=-.8*k});
+   state='lift';break;
+  case'lift':{
+   if(weaponsOnGround().length!==0){chestLid.rotation.x=0;state='approach';break}
+   const start=arenaChest.position.clone(),startYaw=arenaChest.rotation.y,target=V(0,1.05,.62);
+   w.localToWorld(target);G.round.worldToLocal(target);
+   const yawDelta=Math.atan2(Math.sin(w.rotation.y-startYaw),Math.cos(w.rotation.y-startYaw));
+   yield*pause(.8,t=>{const p=Math.min(1,t/.8),k=p*p*(3-2*p);arenaChest.position.lerpVectors(start,target,k);arenaChest.rotation.y=startYaw+yawDelta*k;chestLid.rotation.x=-.8*(1-k);
+    w.top.rotation.x=-.24*(1-k);w.limbs[2].rotation.x=w.limbs[3].rotation.x=-.65*(1-k)});
+   if(weaponsOnGround().length!==0){state='approach';break}
+   w.attach(arenaChest);arenaChest.position.set(0,1.05,.62);arenaChest.rotation.set(0,0,0);chestLid.rotation.x=0;
+   state='carry';break}
+  case'carry':
+   if(weaponsOnGround().length!==0){state='approach';break}
+   G.gateGoal=1;
+   yield*walk([{o:w,path:[[0,11.5],[0,18],[0,22]]}],2.2);state='done';break;
+ }}
 const BM=()=>[stains,streaks,specks,prints,gore,domes,walls];
 function bloodSpots(){const out=[],M_=new THREE.Matrix4();for(const m of[stains,streaks,specks,prints,gore,domes])for(let i=0;i<m.count;i++){m.getMatrixAt(i,M_);const e=M_.elements;if(Math.hypot(e[0],e[1],e[2])>.001)out.push({m,i,x:e[12],z:e[14]})}
  for(const o of steps)if(o.m.visible)out.push({o,x:o.m.position.x,z:o.m.position.z});return out}
@@ -551,10 +609,13 @@ function scrub(){for(const m of BM()){for(let i=0;i<m.count;i++)m.setMatrixAt(i,
  steps.forEach(o=>o.m.visible=false);pools.length=0;G.drops=[];G.decals=[];G.grow=[];G.fountains=[];G.arteries=[];G.printN=G.stainN=G.smallN=G.streakN=G.domeN=G.wallN=0;if(G.P)G.P.bloody=0;if(G.E)G.E.bloody=0}
 function*sweeper(){const g=new THREE.Group();G.round.add(g);yield*pause(6);
  const w=man(g,-12.4,1.2,0x5a4a36,true),rake=new THREE.Group();rake.position.set(.2,1,.3);rake.rotation.x=-.8;w.top.add(rake);mk(cyl,0x6b4a2a,rake,0,-.35,0,.06,1.5,.06);mk(box,0x7a5a30,rake,0,-1.1,0,.7,.1,.18);crewPos.push(w.position);
+ for(const arm of w.limbs.slice(2))mk(sph,0xb98260,arm,0,-.62,0,.09,.09,.09);
  for(let n=0;n<60;n++){const left=bloodSpots().filter(b=>Math.hypot(b.x,b.z)<14);if(!left.length)break;
   const dist=b=>Math.hypot(b.x-w.position.x,b.z-w.position.z),t=left.reduce((a,b)=>dist(b)<dist(a)?b:a);
   yield*walk([{o:w,path:[[t.x-.6,t.z]]}],3.6);w.rotation.y=Math.PI/2;puff(t.x,t.z);yield*pause(.7,k=>rake.rotation.x=-.8+Math.sin(k*11)*.35);wipe(t.x,t.z,1.8)}
- yield*walk([{o:w,path:[[-12.4,0]]}],3);scrub();g.remove(w)}
+ yield*walk([{o:w,path:[[-12.4,0]]}],3);scrub();rake.visible=false;
+ while(weaponsOnGround().length!==0)yield*collectWeapons(w);
+ yield*carryArenaChest(w);g.remove(w)}
 function*both(...g){g.forEach(x=>x.next());let dt=yield;while(g.length){g=g.filter(x=>!x.next(dt).done);dt=yield}}
 export function startCrew(make){G.S.dirty=1;save();crewPos.length=0;crewGen=both(make(),sweeper());crewGen.round=G.round;crewGen.next()}
 export function crewTick(dt){if(!crewGen)return;if(crewGen.round!==G.round){crewGen=null;crewPos.length=0;return}if(dt>0&&crewGen.next(dt).done){crewGen=null;crewPos.length=0}}
