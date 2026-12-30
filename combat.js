@@ -201,7 +201,9 @@ export function bash(){if(!live()||!G.P.sh||!spend(G.P,20))return;hands[1].posit
 export function take(){const it=live()&&!G.P.swing&&nearest(G.P,2);if(it)equip(G.P,it)}
 export function tickFighter(f,dt){f.inv-=dt;f.stun-=dt;f.regenAt-=dt;if(f.block)f.st=Math.max(0,f.st-4*dt);else if(f.regenAt<=0)f.st=Math.min(f.maxSt,f.st+f.regen*dt)}
 export function walked(f,d){f.walk+=d;if((f.fp=(f.fp||0)+d)>.7){f.fp=0;footprint(f)}if(f.walk>1.5){f.walk=0;{const v=f===G.P?.18:.1,q=f.pos;if(Math.hypot(q.x,q.z)<13)noise(.14,700,v);else if(q.x<-39){noise(.09,300,v*1.4);tone(R(90,130),.1,v*.5,'triangle')}else if(q.x>54&&q.x<58)noise(.07,220,v*2);else noise(.04,2600,v*.8,'highpass')}}}
-export function clampArena(f){const r=Math.hypot(f.pos.x,f.pos.z);if(r>12.4){f.pos.x*=12.4/r;f.pos.z*=12.4/r}}
+export function clampArena(f){const r=Math.hypot(f.pos.x,f.pos.z);if(r>12.4){f.pos.x*=12.4/r;f.pos.z*=12.4/r}
+ const chest=G.cleaning?.chest;if(chest?.parent){const p=chest.getWorldPosition(V(0,0,0)),dx=f.pos.x-p.x,dz=f.pos.z-p.z,min=(chest.userData.collisionRadius||.8)+.38,d=Math.hypot(dx,dz);
+  if(d<min){const n=d||1;f.pos.x=p.x+(d?dx/n:1)*min;f.pos.z=p.z+(d?dz/n:0)*min}}}
 export function player(dt){const L=G.S.L,go=live();tickFighter(G.P,dt);
  G.P.block=go&&G.P.held&&!G.P.swing&&G.P.stun<=0;
  let mx=go?joy.x+(keys.KeyD?1:0)-(keys.KeyA?1:0):0,my=go?-joy.y+(keys.KeyW?1:0)-(keys.KeyS?1:0):0;const l=Math.max(1,Math.hypot(mx,my));mx/=l;my/=l;
