@@ -537,11 +537,35 @@ export function*cleaners(){yield*pause(4.5);G.corpse=null;
  const loads=halves.map((list,n)=>{const main=list.filter(o=>o&&(o===G.E.torso||o===G.E.hips||G.E.legs.includes(o))),p=mid(main),legs=main.filter(o=>G.E.legs.includes(o));
   const d=G.E.split?(n?wp(G.E.hips).sub(mid(legs)):wp(G.E.head).sub(wp(G.E.torso))):wp(G.E.torso).sub(mid(legs)),c=new THREE.Group();c.position.set(p.x,0,p.z);G.round.add(c);return{c,list,p,yaw:Math.PI-Math.atan2(d.x,d.z)}});
  const{s,men,lift}=stretcher();s.position.x=-12.4;crewPos.push(s.position);const u={o:s,men,path:[[loads[0].p.x-1.2,loads[0].p.z]]};yield*walk([u],2.6);
- s.rotation.y=0;yield*pause(.8,t=>lift(.85-.45*Math.min(1,t/.8)));
- for(const L of loads)for(const o of L.list)if(o){L.c.attach(o);const r=Math.hypot(o.position.x,o.position.z);if(r>1){o.position.x/=r*2;o.position.z/=r*2}}
- loads.forEach(L=>{s.attach(L.c);L.a=L.c.position.clone();L.r=L.c.rotation.y});
- yield*pause(1.6,t=>{const k=Math.min(1,t/1.6);loads.forEach((L,n)=>{const to=V(0,.04,G.E.split?(n?.6:-.45):0),yaw=L.yaw-s.rotation.y;L.c.position.lerpVectors(L.a,to,k);L.c.position.y+=Math.sin(k*3.14)*.35;L.c.rotation.y=L.r+Math.atan2(Math.sin(yaw-L.r),Math.cos(yaw-L.r))*k})});
- yield*pause(1,t=>lift(.4+.45*Math.min(1,t)));u.path=[[-12.4,0]];yield*walk([u],1.8);
+ s.rotation.y=0;yield*pause(.8,t=>lift(.85*(1-Math.min(1,t/.8))));
+ const lean=(m,k,arm)=>{m.top.rotation.x=.48*k;m.limbs[2].rotation.x=-.8*arm;m.limbs[3].rotation.x=-.8*arm};
+ for(const L of loads)for(const o of L.list)if(o)L.c.attach(o);
+ const near=Math.hypot(loads[0].p.x-s.position.x,loads[0].p.z-s.position.z)<=2.1;
+ if(near){
+  yield*pause(.8,t=>men.forEach(m=>lean(m,Math.min(1,t/.8),Math.min(1,t/.8))));
+  loads.forEach(L=>{s.attach(L.c);L.a=L.c.position.clone();L.r=L.c.rotation.y});
+  yield*pause(1.3,t=>{const k=Math.min(1,t/1.3);loads.forEach((L,n)=>{const to=V(0,.05,G.E.split?(n?.6:-.45):0),yaw=L.yaw-s.rotation.y;L.c.position.lerpVectors(L.a,to,k);L.c.position.y=L.a.y+(to.y-L.a.y)*k+Math.sin(k*Math.PI)*.2;L.c.rotation.y=L.r+Math.atan2(Math.sin(yaw-L.r),Math.cos(yaw-L.r))*k})});
+  yield*pause(.45,()=>men.forEach(m=>lean(m,0,0)));
+ }else{
+  const carrier=men[0],grip=new THREE.Group();
+  G.round.attach(carrier);carrier.position.set(s.position.x,0,s.position.z+1.96);carrier.rotation.y=Math.PI;
+  carrier.userData.step=(dist,dt)=>{carrier.walk=(carrier.walk||0)+dist*4.4;const leg=Math.cos(carrier.walk)*.45;carrier.limbs[0].rotation.x=leg;carrier.limbs[1].rotation.x=-leg};
+  const toward=V(s.position.x-loads[0].p.x,0,s.position.z-loads[0].p.z).normalize();
+  const pickup=[loads[0].p.x+toward.x*.7,loads[0].p.z+toward.z*.7];
+  yield*walk([{o:carrier,path:[pickup]}],2.4);
+  carrier.rotation.y=Math.atan2(loads[0].p.x-carrier.position.x,loads[0].p.z-carrier.position.z);
+  yield*pause(.7,t=>lean(carrier,Math.min(1,t/.7),Math.min(1,t/.7)));
+  grip.position.set(0,-.62,.08);carrier.limbs[2].add(grip);
+  for(const L of loads){grip.attach(L.c);L.a=L.c.position.clone()}
+  yield*pause(.8,t=>{const k=Math.min(1,t/.8);lean(carrier,1-.9*k,1-.25*k);loads.forEach((L,n)=>L.c.position.lerpVectors(L.a,V(0,-.65,n?.25:0),k))});
+  yield*walk([{o:carrier,path:[[s.position.x+.8,s.position.z]]}],2.1);
+  for(const L of loads){s.attach(L.c);L.a=L.c.position.clone();L.r=L.c.rotation.y}
+  yield*pause(1.2,t=>{const k=Math.min(1,t/1.2);loads.forEach((L,n)=>{const to=V(0,.05,G.E.split?(n?.6:-.45):0),yaw=L.yaw-s.rotation.y;L.c.position.lerpVectors(L.a,to,k);L.c.rotation.y=L.r+Math.atan2(Math.sin(yaw-L.r),Math.cos(yaw-L.r))*k})});
+  s.attach(carrier);carrier.position.set(0,0,1.96);carrier.rotation.set(0,Math.PI,0);carrier.top.rotation.x=0;carrier.limbs[2].rotation.x=carrier.limbs[3].rotation.x=0;
+  yield*pause(.45,()=>lean(men[1],0,0));
+ }
+ yield*pause(1,t=>lift(.85*Math.min(1,t)));
+ u.path=[[-12.4,0]];yield*walk([u],1.8);
  G.round.remove(s);loads.forEach(L=>L.c.visible=false);G.E.skins&&G.E.skins.forEach(o=>o.m.visible=false)}
 const BM=()=>[stains,streaks,specks,prints,gore,domes,walls];
 function bloodSpots(){const out=[],M_=new THREE.Matrix4();for(const m of[stains,streaks,specks,prints,gore,domes])for(let i=0;i<m.count;i++){m.getMatrixAt(i,M_);const e=M_.elements;if(Math.hypot(e[0],e[1],e[2])>.001)out.push({m,i,x:e[12],z:e[14]})}
