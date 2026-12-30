@@ -75,18 +75,59 @@ export function hud(){const bar=(id,v)=>$(id).style.width=clamp(v*100,0,100)+'%'
  for(const h of hands)h.dirt.forEach((m,i)=>m.visible=i<(1-G.P.hp/G.P.max)*11-1);
  $('vig').style.opacity=clamp((G.P.hp<30?.75+Math.sin(performance.now()/160)*.15:(100-G.P.hp)/300)+G.vigFlash,0,1)}
 // ---------- Взаимодействия ----------
-const PRICE={1:40,2:90,3:220,4:150,5:180,6:120,7:240},ARMOR=[120,260,450];
+const PRICE={1:40,2:90,3:220,4:150,5:180,6:120,7:240,heal:50},ARMOR=[120,260,450];
 export const panelOpen=()=>$('menu').style.display==='flex';
 const closeBtn=()=>button('Вернуться на площадь',()=>{$('menu').style.display='none'});
 function weaponRefresh(){G.P.w=G.S.w;G.P.sh=G.S.sh;showWeapons(G.P);save()}
-function smithMenu(note2){menu(`<h1>Кузнец</h1><div>Монеты: ${G.S.coins||0}</div>${note2?`<div style="color:#ffd36b">${note2}</div>`:''}`);
- button('Почистить и заточить клинок (бесплатно)',()=>{G.S.gore=[];G.P.gore=[];G.P.bl=0;G.S.sharp=1;weaponRefresh();clang();smithMenu('Клинок чист и остёр: +10% урона в следующем бою')});
+function shopGrid(){const grid=document.createElement('div');grid.className='shop-grid';$('menu').append(grid);return grid}
+function shopCard(grid,title,description,price,label,fn,disabled=false){
+ const card=document.createElement('article');card.className='shop-card';
+ const name=document.createElement('h2');name.textContent=title;
+ const info=document.createElement('p');info.textContent=description;
+ const cost=document.createElement('div');cost.className='shop-price';cost.textContent=price;
+ const action=document.createElement('button');action.className='shop-action';action.textContent=label;action.disabled=disabled;action.onclick=fn;
+ card.append(name,info,cost,action);grid.append(card)
+}
+function shopHeader(title,msg){menu(`<h1>${title}</h1><div class="shop-wallet">Монеты: ${G.S.coins||0}</div>${msg?`<div class="shop-message">${msg}</div>`:''}`);return shopGrid()}
+function smithMenu(msg){
+ const grid=shopHeader('Кузнец',msg);
  G.S.own=G.S.own||[0];if(G.S.w&&!G.S.own.includes(G.S.w))G.S.own.push(G.S.w);
- [0,1,2,3,4,5,7].forEach(k=>{const own=G.S.own.includes(k);button(`${W[k][0]}: урон ${W[k][2]} ${G.S.w===k?'✓':own?'(взять)':'за '+PRICE[k]}`,()=>{if(!own){if((G.S.coins||0)<PRICE[k])return smithMenu('Не хватает монет');G.S.coins-=PRICE[k];G.S.own.push(k);clang()}if(G.S.w!==k){G.S.w=k;G.S.gore=[];G.P.gore=[]}weaponRefresh();smithMenu()})});
- button(G.S.ownsh?`Щит ${G.S.sh?'✓ (снять)':'(надеть)'}`:`Щит за ${PRICE[6]}`,()=>{if(G.S.sh)G.S.ownsh=1;if(!G.S.ownsh){if((G.S.coins||0)<PRICE[6])return smithMenu('Не хватает монет');G.S.coins-=PRICE[6];G.S.ownsh=1;G.S.sh=true}else G.S.sh=!G.S.sh;weaponRefresh();smithMenu()});
- const lv=G.S.armor||0;if(lv<3)button(`Доспех ${lv+1}: −${(lv+1)*8}% урона, за ${ARMOR[lv]}`,()=>{if((G.S.coins||0)<ARMOR[lv])return smithMenu('Не хватает монет');G.S.coins-=ARMOR[lv];G.S.armor=lv+1;save();clang();smithMenu('Доспех надет')});closeBtn()}
-function tavernMenu(msg){const h=Math.round((G.S.hpf??1)*100);menu(`<h1>Еда и лекарь</h1><div>Здоровье: ${h}%</div>${msg?`<div style="color:#ffd36b">${msg}</div>`:''}`);
- button('Вино, фрукты и травы (бесплатно)',()=>{G.S.hpf=1;G.S.fed=1;G.P.hp=G.P.max;G.P.st=G.P.maxSt;G.P.bl=0;save();tavernMenu('Здоровье и силы восстановлены. +15% выносливости в следующем бою')});closeBtn()}
+ [0,1,2,3,4,5,7].forEach(k=>{
+  const owned=G.S.own.includes(k),equipped=G.S.w===k,price=PRICE[k],canBuy=owned||(G.S.coins||0)>=price;
+  shopCard(grid,W[k][0],`Урон ${W[k][2]} · ${equipped?'Сейчас в руках':owned?'Есть в инвентаре':'Оружие для боя'}`,owned?'В инвентаре':`${price} монет`,owned?(equipped?'Куплено':'Надеть'):'Купить',()=>{
+   if(!owned){G.S.coins-=price;G.S.own.push(k);clang()}
+   if(G.S.w!==k){G.S.w=k;G.S.gore=[];G.P.gore=[]}
+   weaponRefresh();smithMenu()
+  },!canBuy||equipped)
+ });
+ const shieldOwned=!!(G.S.ownsh||G.S.sh),shieldEquipped=!!G.S.sh,shieldCanBuy=shieldOwned||(G.S.coins||0)>=PRICE[6];
+ shopCard(grid,'Щит','Снижает риск вражеского удара и открывает толчок.',shieldOwned?'В инвентаре':`${PRICE[6]} монет`,shieldOwned?(shieldEquipped?'Куплено':'Надеть'):'Купить',()=>{
+  if(!shieldOwned){G.S.coins-=PRICE[6];G.S.ownsh=1;G.S.sh=true;clang()}else G.S.sh=!G.S.sh;
+  weaponRefresh();smithMenu()
+ },!shieldCanBuy);
+ const armor=G.S.armor||0;
+ ARMOR.forEach((price,i)=>{
+  const level=i+1,owned=armor>=level,available=armor===i;
+  shopCard(grid,`Доспех · уровень ${level}`,`Снижает получаемый урон на ${level*8}%.`,owned?'Уровень открыт':`${price} монет`,owned?'Куплено':'Купить',()=>{
+   if(!available)return;
+   G.S.coins-=price;G.S.armor=level;save();clang();smithMenu('Доспех надет')
+  },!available||(G.S.coins||0)<price)
+ });
+ shopCard(grid,'Заточка клинка','Очистить оружие от крови и получить +10% урона в следующем бою.','Бесплатно','Купить',()=>{
+  G.S.gore=[];G.P.gore=[];G.P.bl=0;G.S.sharp=1;weaponRefresh();clang();smithMenu('Клинок чист и остёр: +10% урона в следующем бою')
+ });
+ closeBtn()
+}
+function tavernMenu(msg){
+ const h=Math.round((G.S.hpf??1)*100),fed=!!G.S.fed,grid=shopHeader('Еда и лекарь',msg);
+ const canBuy=(G.S.coins||0)>=PRICE.heal;
+ shopCard(grid,'Вино, фрукты и травы','Полностью восстановить HP и выносливость. +15% выносливости в следующем бою.',`${PRICE.heal} монет · HP ${h}%`,fed?'Куплено':'Купить',()=>{
+  if(fed)return;
+  if(!canBuy)return tavernMenu('Не хватает монет');
+  G.S.coins-=PRICE.heal;G.S.hpf=1;G.S.fed=1;G.P.hp=G.P.max;G.P.st=G.P.maxSt;G.P.bl=0;save();tavernMenu('Здоровье и силы восстановлены. +15% выносливости в следующем бою')
+ },fed||!canBuy);
+ closeBtn()
+}
 function heraldMenu(){menu(`<h1>Глашатай</h1><div>Рекорд: ${REC.best} боёв<br>Следующий бой: ${G.S.round} / 50<br>Толпа: ${rep()} (пощажено ${REC.spared}, покарано ${REC.killed})<br>Монеты: ${G.S.coins||0} · Здоровье: ${Math.round((G.S.hpf??1)*100)}%</div>`);
  button('Начать следующий бой',closeGate);button(`Прокачка (очков: ${G.S.pts})`,upgrades);closeBtn()}
 const SPOTS=[{x:9,z:27,r:2.6,label:'Кузнец',fn:smithMenu},{x:-9,z:27,r:2.6,label:'Еда и лекарь',fn:tavernMenu},{x:3.8,z:20.8,r:2.4,label:'Глашатай',fn:heraldMenu}];
