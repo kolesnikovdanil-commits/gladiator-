@@ -1,8 +1,8 @@
 // Звук и голоса
 // Первая строка задаёт порядок загрузки модулей, не удаляйте и не переставляйте её
-import './state.js';
-import { G, R, clamp } from './state.js';
-import { NPC } from './city.js';
+import './state.js?v=5';
+import { G, R, clamp } from './state.js?v=5';
+import { NPC } from './city.js?v=5';
 
 export function creak(){if(!AC)return;for(let i=0;i<14;i++)setTimeout(()=>{tone(R(90,160),.18,.16,'sawtooth',R(60,200));noise(.07,R(1800,3500),.25,'bandpass')},i*140)}
 export function scream(){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),q=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(330,t);o.frequency.linearRampToValueAtTime(470,t+.15);o.frequency.exponentialRampToValueAtTime(150,t+.9);q.type='bandpass';q.frequency.value=900;q.Q.value=2;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.8,t+.08);g.gain.exponentialRampToValueAtTime(.001,t+.95);o.connect(q);q.connect(g);g.connect(out);o.start(t);o.stop(t+1)}

@@ -1,11 +1,11 @@
 // Меню, кнопки, управление
 // Первая строка задаёт порядок загрузки модулей, не удаляйте и не переставляйте её
-import './city.js';
-import { $, G, REC, STATS, TOUCH, V, W, clamp, joy, keys, rep, save } from './state.js';
-import { clang } from './audio.js';
-import { cam, ren, resize } from './arena.js';
-import { bash, chargeEnd, chargeStart, dash, doKick, dodge, execute, guard, hands, live, nearest, note, showWeapons, spare, startRound, take, walked } from './combat.js';
-import { cityClamp, closeGate, openCity, rest, toggleDoor, wash } from './city.js';
+import './city.js?v=5';
+import { $, G, REC, STATS, TOUCH, V, W, clamp, joy, keys, rep, save } from './state.js?v=5';
+import { clang } from './audio.js?v=5';
+import { cam, ren, resize } from './arena.js?v=5';
+import { bash, chargeEnd, chargeStart, dash, doKick, dodge, execute, guard, hands, live, nearest, note, showWeapons, spare, startRound, take, walked } from './combat.js?v=5';
+import { cityClamp, closeGate, openCity, rest, toggleDoor, wash } from './city.js?v=5';
 
 export const dim=document.createElement('div');
 dim.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,#0000 25%,#000 95%)';
