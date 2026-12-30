@@ -12,9 +12,18 @@ canvas{display:block}div{box-sizing:border-box}
 .btn{position:fixed;width:72px;height:72px;border-radius:50%;background:#3b160acc;border:2px solid #a9823f;display:flex;align-items:center;justify-content:center;font-size:14px;text-align:center}
 #joy{position:fixed;left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:#fff2}
 #knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fff7}
-#menu{position:fixed;inset:0;background:#160c07ee;display:flex;flex-direction:column;align-items:center;gap:8px;overflow:auto;touch-action:pan-y;padding:16px;text-align:center}
+#menu{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at center,#3d2818f5,#100905f7 74%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:auto;touch-action:pan-y;padding:24px;text-align:center;border:8px double #815b2d}
 #menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
-button{font:18px Georgia,serif;background:#6e1d0e;color:#f3e3c3;border:2px solid #a9823f;padding:8px 24px;cursor:pointer;min-width:220px}
+button{font:18px Georgia,serif;background:linear-gradient(#80501f,#4a2712);color:#f3e3c3;border:2px solid #c59a50;padding:12px 24px;cursor:pointer;min-width:220px;touch-action:manipulation}
+#menu h1{color:#e7bf6b;text-shadow:0 2px 3px #000,0 0 18px #b2792e;font-size:clamp(32px,7vw,58px);letter-spacing:.04em}
+#menu .menu-status{font-size:clamp(19px,4vw,25px);color:#f2d89e}
+#menu .menu-primary{font-size:clamp(21px,4.5vw,28px);font-weight:bold;background:linear-gradient(#e0b75e,#97601e);color:#281706;border-color:#f6d88c;min-height:60px}
+#menu .menu-secondary{background:linear-gradient(#5b3b20,#302014);border-color:#9c7948}
+#pause-btn{position:fixed;z-index:1000;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:56px;height:56px;min-width:56px;padding:0;border-radius:12px;background:#28190ddd;border:2px solid #e4bd67;color:#ffe4a0;font-size:27px;font-weight:bold;box-shadow:0 2px 12px #000c;touch-action:manipulation}
+#pause-btn[hidden],#pause-menu[hidden]{display:none}
+#pause-menu{position:fixed;z-index:1001;inset:0;display:flex;align-items:center;justify-content:center;background:#0009;padding:20px}
+#pause-menu .pause-panel{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:min(340px,100%);padding:30px 24px;background:linear-gradient(145deg,#3b2819f5,#160e09f5);border:4px double #bd914a;box-shadow:0 12px 40px #000b}
+#pause-menu h2{margin:0 0 8px;color:#edca78;font-size:clamp(32px,8vw,46px);letter-spacing:.08em}
 .shop-wallet{font-size:clamp(16px,2.4vw,21px);color:#ffd36b}
 .shop-message{color:#ffd36b;max-width:900px}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;width:min(100%,980px);flex:none}
@@ -54,7 +63,125 @@ h1{margin:4px;font-size:clamp(24px,6vw,46px);color:#d9ae5f}
 <div class="btn" id="bash" style="right:104px;bottom:100px">Толчок</div>
 <div class="btn" id="kick" style="right:104px;bottom:184px">Пинок</div>
 <div class="btn" id="take" style="right:24px;bottom:196px">Взять</div>
-<div id="menu"></div>
+<div id="menu">
+  <h1>Gladiator: Colosseum</h1>
+  <div class="menu-status">Бой 1 из 50</div>
+  <button class="menu-primary" id="main-continue-btn">Продолжить / В бой</button>
+  <button class="menu-secondary" id="new-game-btn">Новая игра (сброс прогресса)</button>
+  <button class="menu-secondary sound-toggle">Звук: Вкл</button>
+</div>
+<button id="pause-btn" type="button" aria-label="Пауза" title="Пауза" hidden>❚❚</button>
+<div id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+  <div class="pause-panel">
+    <h2 id="pause-title">ПАУЗА</h2>
+    <button id="resume-btn" type="button">Продолжить</button>
+    <button id="pause-sound-btn" class="sound-toggle" type="button">Звук: Вкл</button>
+    <button id="to-main-menu-btn" type="button">В главное меню</button>
+  </div>
+</div>
+<script>
+(() => {
+  const menu = document.getElementById('menu');
+  const pauseButton = document.getElementById('pause-btn');
+  const pauseMenu = document.getElementById('pause-menu');
+  const outputGains = new Map();
+  const originalConnect = window.AudioNode && AudioNode.prototype.connect;
+  let soundOn = true;
+  let paused = false;
+  let mainMenuInstalled = false;
+  try { soundOn = localStorage.getItem('glad_sound') !== 'off' } catch (e) {}
+
+  if (originalConnect) {
+    AudioNode.prototype.connect = function(destination, ...args) {
+      if (destination === this.context.destination) {
+        let output = outputGains.get(this.context);
+        if (!output) {
+          output = this.context.createGain();
+          output.gain.value = soundOn ? 1 : 0;
+          originalConnect.call(output, destination);
+          outputGains.set(this.context, output);
+        }
+        return originalConnect.call(this, output, ...args);
+      }
+      return originalConnect.call(this, destination, ...args);
+    };
+  }
+
+  const updateSoundButtons = () => {
+    document.querySelectorAll('.sound-toggle').forEach(button => {
+      button.textContent = `Звук: ${soundOn ? 'Вкл' : 'Выкл'}`;
+      button.setAttribute('aria-pressed', String(soundOn));
+    });
+  };
+  const toggleSound = () => {
+    soundOn = !soundOn;
+    outputGains.forEach(output => {
+      const value = soundOn ? 1 : 0;
+      output.gain.value = value;
+      output.gain.setValueAtTime(value, output.context.currentTime);
+    });
+    try { localStorage.setItem('glad_sound', soundOn ? 'on' : 'off') } catch (e) {}
+    updateSoundButtons();
+  };
+  document.querySelectorAll('.sound-toggle').forEach(button => button.addEventListener('click', toggleSound));
+
+  const frame = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = callback => frame(function tick(time) {
+    if (paused) frame(tick);
+    else callback(time);
+  });
+  const setPaused = value => {
+    paused = value;
+    pauseMenu.hidden = !value;
+    pauseButton.setAttribute('aria-label', value ? 'Продолжить' : 'Пауза');
+    outputGains.forEach((output, context) => value ? context.suspend() : context.resume());
+    if (value) {
+      document.exitPointerLock?.();
+      window.dispatchEvent(new Event('blur'));
+    }
+  };
+  window.addEventListener('keydown', event => {
+    if (paused) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  pauseButton.addEventListener('click', () => setPaused(true));
+  document.getElementById('resume-btn').addEventListener('click', () => setPaused(false));
+  document.getElementById('pause-sound-btn').addEventListener('click', toggleSound);
+  document.getElementById('to-main-menu-btn').addEventListener('click', () => location.reload());
+  document.getElementById('new-game-btn').addEventListener('click', () => {
+    try { localStorage.removeItem('glad') } catch (e) {}
+    location.reload();
+  });
+
+  const syncPauseVisibility = () => {
+    pauseButton.hidden = menu.style.display !== 'none';
+    if (pauseButton.hidden && paused) setPaused(false);
+  };
+  new MutationObserver(syncPauseVisibility).observe(menu, {attributes:true, attributeFilter:['style']});
+  syncPauseVisibility();
+
+  new MutationObserver(() => {
+    if (mainMenuInstalled) return;
+    const oldStart = menu.querySelector('button');
+    if (!oldStart) return;
+    const originalStart = oldStart.onclick;
+    const progress = menu.textContent.match(/Бой\s+(\d+)\s+из\s+50/i);
+    mainMenuInstalled = true;
+    menu.innerHTML = `<h1>Gladiator: Colosseum</h1><div class="menu-status">Бой ${progress ? progress[1] : '1'} из 50</div><button class="menu-primary" id="main-continue-btn">Продолжить / В бой</button><button class="menu-secondary" id="new-game-btn">Новая игра (сброс прогресса)</button><button class="menu-secondary sound-toggle">Звук: Вкл</button>`;
+    document.getElementById('main-continue-btn').addEventListener('click', originalStart);
+    document.getElementById('new-game-btn').addEventListener('click', () => {
+      try { localStorage.removeItem('glad') } catch (e) {}
+      location.reload();
+    });
+    menu.querySelector('.sound-toggle').addEventListener('click', toggleSound);
+    updateSoundButtons();
+    syncPauseVisibility();
+  }).observe(menu, {childList:true});
+  updateSoundButtons();
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module" src="./main.js"></script>
 </body></html>
