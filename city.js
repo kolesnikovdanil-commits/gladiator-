@@ -13,6 +13,10 @@ let doorA=0;
 const city=new THREE.Group(),detail=new THREE.Group(),outer=new THREE.Group();
 scene.add(city,detail,outer);
 if(!scene.background)scene.background=new THREE.Color(0xd49a72);
+const sceneFog=scene.fog;
+scene.fog=null;
+const updateDaytime=()=>{if(sceneFog)scene.fog=sceneFog;daytime();scene.fog=null};
+sun.shadow.radius=3;
 export function groundY(x,z){if(x>27&&z>40&&z<60)return clamp((x-27)/18,0,1)*8;if(x<-28&&z>30&&z<60)return -2*clamp((-28-x)/6,0,1);return 0}
 const WALK=[[-26.5,18.9,26.5,69.5],[25.5,46.8,45.8,51.2],[45.6,42.7,57.6,57.3],[-39.5,40.2,-26,51.8],[-49.8,44.4,-39,47.6]];
 const solids=[];
@@ -29,13 +33,12 @@ const paints={
  slab:(x,n)=>{paints.marble(x,n);x.fillStyle='#4a4038aa';for(let i=0;i<n;i+=128){x.fillRect(i,0,4,n);x.fillRect(0,i,n,4)}},
  plaster:(x,n)=>{grain(x,n,228,26);blot(x,n,60,4,26,'#6a4a2a14');stroke(x,n,6,10,'#4a301855',1)},
  tile:(x,n)=>{grain(x,n,205,40);for(let a=0;a<n;a+=32){x.fillStyle='#0006';x.fillRect(a,0,5,n);x.fillStyle='#fff5';x.fillRect(a+12,0,7,n)}for(let b=0;b<n;b+=64){x.fillStyle='#0007';x.fillRect(0,b,n,5)}},
- wood:(x,n)=>{grain(x,n,205,45);stroke(x,n,90,26,'#2a140088',1.5,true)}};
+ wood:(x,n)=>{grain(x,n,205,45);stroke(x,n,90,26,'#2a140088',1.5,true)},
+ sand:(x,n)=>{grain(x,n,205,30);for(let i=0;i<38;i++){const y=R(0,n),h=R(1,3);x.fillStyle=i%2?'#fff2':'#76502b18';x.fillRect(0,y,n,h)}blot(x,n,55,5,16,'#a46c3818')}};
 const PT={};
 for(const k in paints)PT[k]=canvasTex(256,paints[k]);
-const PN={};
-for(const k in paints)PN[k]=normalMap(PT[k],k==='cobble'?5:k==='marble'||k==='slab'?1.2:2.5);
 const std=(key,o)=>mats['city_'+key]=new THREE.MeshStandardMaterial(o);
-const sur=(key,k,color,rough=.85,o={})=>std(key,{color,map:PT[k],normalMap:PN[k],roughness:rough,metalness:0,...o});
+const sur=(key,k,color,rough=.85,o={})=>std(key,{color,map:PT[k],bumpMap:PT[k],bumpScale:k==='cobble'?.035:k==='marble'||k==='slab'?.008:.018,roughness:rough,metalness:0,...o});
 const M={trav:sur('trav','trav',0xd9c49c),trav2:sur('trav2','trav',0xb59a72),marble:sur('marble','marble',0xf3eee2,.32,{envMap:G.env,envMapIntensity:.35}),cobble:sur('cobble','cobble',0xc7b290,.92),slab:sur('slab','slab',0xd8cfbd,.4),
  ochre:sur('ochre','plaster',0xc9894a),red:sur('red','plaster',0xa2482e),cream:sur('cream','plaster',0xd8c090),roof:sur('roof','tile',0xb4522c,.75),wood:sur('wood','wood',0x7a4c26),
  dark:std('dark',{color:0x1b120c,roughness:1}),iron:std('iron',{color:0x33333a,metalness:.85,roughness:.42,envMap:G.env}),bronze:std('bronze',{color:0xb0833a,metalness:.9,roughness:.32,envMap:G.env}),
@@ -108,7 +111,7 @@ function cart(x,z,ry){const c=Math.cos(ry),s=Math.sin(ry);B3(M.wood,x,.85,z,2.2,
 cart(-13,31,.5);
 cart(12,58,-.4);
 // Торговые лавки с тканевыми навесами
-const stripe=(a,b)=>new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.95,map:canvasTex(128,x=>{for(let i=0;i<8;i++){x.fillStyle=i%2?a:b;x.fillRect(i*16,0,16,128)}grainOver(x)})});
+const stripe=(a,b)=>{const tex=canvasTex(128,x=>{for(let i=0;i<8;i++){x.fillStyle=i%2?a:b;x.fillRect(i*16,0,16,128)}grainOver(x)});return new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.95,map:tex,bumpMap:tex,bumpScale:.025})};
 function grainOver(x){for(let i=0;i<900;i++){x.fillStyle=i%2?'#0001':'#fff1';x.fillRect(R(0,128),R(0,128),2,2)}}
 const awnings=[];
 function stall(x,z,ry,a,b){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;city.add(g);const c=Math.cos(ry),s=Math.sin(ry),at=(u,w)=>[x+u*c+w*s,z-u*s+w*c],bx=(m,u,y,w,sx,sy,sz)=>{const[p,q]=at(u,w);B3(m,p,y,q,sx,sy,sz,ry)};
@@ -281,7 +284,7 @@ const hemA=new THREE.InstancedBufferAttribute(new Float32Array(N_*2),2);
 nBody.geometry.setAttribute('aStep',hemA);
 clothPatch(nBody);
 let npcCount=0;
-const cityFill=new THREE.HemisphereLight(0xffe7c8,0x6c5a44,1.05);
+const cityFill=new THREE.HemisphereLight(0xffedcf,0x76513a,1.12);
 scene.add(cityFill);
 function drawNpcs(dt,count){npcCount=count;const t=performance.now()/1000;
  for(let i=0;i<count;i++){const p=NPC[i];p.frameX=p.x;p.frameZ=p.z;moveNpc(p,dt)}
@@ -310,7 +313,6 @@ export function cityTick(dt,real){updatePatients(real);const t=performance.now()
  G.gateOpen=clamp(G.gateOpen+(G.gateGoal?1:-1)*real/3.3,0,1);port.position.y=G.gateOpen*3.5;
  G.inCity=G.explore&&G.P&&G.P.pos.z>13;
  cityFill.visible=!!G.inCity;
- if(scene.background?.isColor&&scene.fog)scene.background.copy(scene.fog.color);
  if(G.closing&&G.gateOpen<=0){G.closing=false;upgrades()}
  if(G.explore&&G.P&&!G.closing&&!panelOpen()){if(G.P.pos.z>21)G.leftArena=true;if(G.leftArena&&G.P.pos.z<8)closeGate()}
  // LOD: во время боя видно только то, что за воротами; в городе трибуны отключаются
@@ -338,11 +340,12 @@ drawBoard();
 for(const x of[-3.15,3.15])for(const z of[-13.35,-15.3])column(x,z,2.9,.34,4.3);
 const O=(m,x,y,z,w,h,d,ry=0)=>B3(m,x,y,z,w,h,d,ry,outer);
 const boulder=new THREE.DodecahedronGeometry(1,1);
-const M2={dirt:sur('dirt','plaster',0x9a8058,.98),rock:sur('rock','trav',0x8a7a66,.95),olive:sur('olive','plaster',0x7d8f62,.95),ivy:sur('ivy','plaster',0x35602a,.9),bread:sur('bread','plaster',0xc98a3a,.8),
+const M2={dirt:sur('dirt','plaster',0x9a8058,.98),sand:sur('sand','sand',0xb98a55,.92),rock:sur('rock','trav',0x8a7a66,.95),olive:sur('olive','plaster',0x7d8f62,.95),ivy:sur('ivy','plaster',0x35602a,.9),bread:sur('bread','plaster',0xc98a3a,.8),
  apple:std('apple',{color:0x8aa62a,roughness:.4}),grape:std('grape',{color:0x4a1a52,roughness:.35}),potR:std('potR',{color:0xc0303a,roughness:.1,metalness:.2,envMap:G.env}),potB:std('potB',{color:0x2a6ac0,roughness:.1,metalness:.2,envMap:G.env})};
 // земля вокруг города
 O(M2.dirt,31,-.32,35,118,.3,190);
 O(M2.rock,-32.5,-3.2,45,9,2,170);
+O(M2.sand,-34,-2.08,46,7,.12,20);
 // подпорная стена вдоль моря
 for(const[a,b]of[[-30,40],[52,130]])O(M.trav2,-28.3,-1.1,(a+b)/2,.7,2.4,b-a);
 // спуск к пристани
@@ -354,19 +357,15 @@ for(let x=-41;x>=-50;x-=3)for(const z of[44.2,47.8])S3(cyl,M.wood,x,-2.4,z,.35,1
 for(const z of[39,42,50,53]){S3(cyl,M.iron,-39.5,-1.8,z,.3,.55,.3,0,0,0,outer);S3(sph,M.iron,-39.5,-1.5,z,.4,.2,.4,0,0,0,outer)}
 // море: волны, бирюзовая глубина, пена, блики
 export const duskU={value:0};
-const seaU={t:{value:0},sunDir:{value:V(-.8,.5,.3)},sunCol:{value:new THREE.Color(0xfff0d0)},fogCol:{value:new THREE.Color()},fogD:{value:.01},dusk:duskU};
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(150,220,120,150),new THREE.ShaderMaterial({uniforms:seaU,
- vertexShader:`uniform float t;varying vec3 wp;varying vec3 n;void main(){vec4 p=modelMatrix*vec4(position,1.);float a=p.x*.55+t*1.3,b=p.z*.4+p.x*.2+t,c=p.z*1.1-t*1.7;p.y+=sin(a)*.12+sin(b)*.1+sin(c)*.04;n=normalize(vec3(-(cos(a)*.066+cos(b)*.02),1.,-(cos(b)*.04+cos(c)*.044)));wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
- fragmentShader:`uniform float t;uniform vec3 sunDir,sunCol,fogCol;uniform float fogD,dusk;varying vec3 wp;varying vec3 n;
- float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
- float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
- void main(){vec3 N=normalize(n+vec3(ns(wp.xz*2.+t)-.5,0.,ns(wp.xz*2.3-t*.8)-.5)*.55);vec3 V=normalize(cameraPosition-wp);float shore=-37.-wp.x;
- vec3 col=mix(vec3(.08,.55,.55),vec3(.01,.12,.24),smoothstep(0.,45.,shore));float fr=pow(1.-max(dot(N,V),0.),3.);col=mix(col,fogCol*1.05,fr*.6);
- col+=sunCol*pow(max(dot(reflect(-normalize(sunDir),N),V),0.),90.)*1.4;
- float foam=smoothstep(3.5,0.,shore+sin(wp.z*.8+t*1.6)*.7)*smoothstep(.35,.7,ns(wp.xz*3.+vec2(t*.6,0.)));col=mix(col,vec3(.95),foam);
- float f=1.-exp(-fogD*fogD*dot(cameraPosition-wp,cameraPosition-wp));col=mix(col,fogCol,f);vec3 R_=reflect(-V,N);col+=sunCol*pow(max(dot(normalize(R_.xz),normalize(sunDir.xz)),0.),90.)*dusk*(.3+ns(wp.xz*5.+t*2.));gl_FragColor=vec4(col,1.);
- #include <tonemapping_fragment>
- }`}));
+const seaTime={value:0};
+const seaColor=canvasTex(512,(x,n)=>{const g=x.createLinearGradient(0,0,n,0);g.addColorStop(0,'#082b43');g.addColorStop(.58,'#07516a');g.addColorStop(.9,'#087a79');g.addColorStop(.97,'#27a08e');g.addColorStop(1,'#e1d0a1');x.fillStyle=g;x.fillRect(0,0,n,n);for(let i=0;i<1800;i++){x.fillStyle=i%2?'#ffffff08':'#001b2410';x.fillRect(R(0,n),R(0,n),R(1,3),1)}x.fillStyle='#e7e0c8';for(let i=0;i<24;i++){x.globalAlpha=R(.12,.45);x.fillRect(n-R(1,5),R(0,n),R(1,5),R(2,12))}x.globalAlpha=1});
+const seaBump=canvasTex(256,(x,n)=>{const im=x.createImageData(n,n);for(let y=0;y<n;y++)for(let a=0;a<n;a++){const v=128+38*Math.sin(a/n*Math.PI*16+Math.sin(y/n*Math.PI*8)*1.5)+22*Math.sin(y/n*Math.PI*12+a/n*Math.PI*6),i=(y*n+a)*4;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}x.putImageData(im,0,0)});
+seaBump.wrapS=seaBump.wrapT=THREE.RepeatWrapping;seaBump.repeat.set(10,14);
+const seaMaterial=std('sea',{color:0xffffff,map:seaColor,bumpMap:seaBump,bumpScale:.055,roughness:.15,metalness:.6,envMap:G.env,envMapIntensity:.8});
+seaMaterial.onBeforeCompile=shader=>{shader.uniforms.uCityTime=seaTime;shader.vertexShader='uniform float uCityTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ transformed.z+=sin(position.x*.22+uCityTime*1.2)*.12+sin(position.y*.17+position.x*.08+uCityTime)*.1+sin(position.y*.38-uCityTime*1.6)*.04;`)};
+seaMaterial.customProgramCacheKey=()=> 'city-sea-waves-v1';
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(150,220,120,150),seaMaterial);
 sea.rotation.x=-Math.PI/2;
 sea.position.set(-111.5,-2.4,45);
 outer.add(sea);
@@ -472,8 +471,7 @@ export function dummyStrike(reachR,power){const d=dummies.find(d=>{const dx=d.x-
 // ---------- Обновление мира ----------
 function extraTick(dt,real){const t=performance.now()/1000;
  outer.visible=G.explore;drum.visible=G.inCity;
- if(scene.fog){scene.fog.density=G.inCity&&G.P.pos.z>18?Math.min(G.fogBase*.42,.006):G.fogBase}
- seaU.t.value=t;seaU.fogCol.value.copy(scene.fog.color);seaU.fogD.value=scene.fog.density*.8;seaU.sunDir.value.copy(G.sunBase).normalize();seaU.sunCol.value.copy(sun.color);
+ seaTime.value=t;seaBump.offset.set(t*.018,t*.032);
  boats.forEach((b,i)=>{b.position.y=-2.2+Math.sin(t*1.2+i*2)*.1;b.rotation.z=Math.sin(t*.9+i)*.05});
  const k=1+Math.sin(t*12)*.15+Math.sin(t*21)*.1;campF.position.set(49.5,8.5,46.5);campF.scale.set(.6/k,.85*k,.6/k);campC.position.set(49.5,8.4,46.5);campC.scale.set(.28,.5*k,.28);campL.intensity=1.4*k;
  for(const s of campSmoke){s.t=(s.t+real*.2)%1;s.p.position.set(49.5+s.t*s.t,8.9+s.t*3.5,46.5);s.p.scale.setScalar(.4+s.t*1.5);s.p.material.opacity=.28*Math.sin(Math.PI*s.t)}
@@ -731,7 +729,7 @@ export function toggleDoor(){doorOpen=!doorOpen;if(doorOpen)solids.splice(solids
 const handMat=mat(0xc08760).clone();
 for(const h of hands)h.traverse(o=>{if(o.material===mat(0xc08760))o.material=handMat});
 export function wash(){G.S.dirty=0;G.S.gore=[];G.P.gore=[];showWeapons(G.P);save();noise(.6,1800,.35,'bandpass');note('Кровь и песок смыты')}
-export function rest(h){G.tod=h;daytime();G.S.hpf=1;G.P.hp=G.P.max;save();$('menu').style.display='none';note(h>12?'Вы проснулись к закату':'Наступило утро')}
-export function dayTick(dt){G.tod=(G.tod+dt/20)%24;if((skyT-=dt)<=0){skyT=.5;daytime()}
+export function rest(h){G.tod=h;updateDaytime();G.S.hpf=1;G.P.hp=G.P.max;save();$('menu').style.display='none';note(h>12?'Вы проснулись к закату':'Наступило утро')}
+export function dayTick(dt){G.tod=(G.tod+dt/20)%24;if((skyT-=dt)<=0){skyT=.5;updateDaytime()}
  handMat.color.set(G.S.dirty?0x8a3a28:0xc08760);doorA+=((doorOpen?-1.8:0)-doorA)*Math.min(1,6*dt);door.rotation.y=doorA;
  const t=performance.now()/1000;hearth.forEach((m,i)=>{const k=1+Math.sin(t*14+i*2)*.2;m.scale.set(.3/k,.55*k,.3/k)});hLight.intensity=1.3+Math.sin(t*17)*.25}
