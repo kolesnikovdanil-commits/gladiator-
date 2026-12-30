@@ -1,13 +1,13 @@
 // Главный цикл и запуск
 // Первая строка задаёт порядок загрузки модулей, не удаляйте и не переставляйте её
-import './ui.js';
-import { $, G, R } from './state.js';
-import { AC, crowdTick, roar, sfx, tone } from './audio.js';
-import { ambience, arena, cam, daytime, lens, puffs, quality, ren, scene, world } from './arena.js';
-import { enemy, fighters } from './enemy.js';
-import { action, clampArena, drama, handAnim, physics, player, startRound } from './combat.js';
-import { cityTick, crewTick, dayTick, dummyStrike, groundY } from './city.js';
-import { hud, restHands, showResult, stroll } from './ui.js';
+import './ui.js?v=5';
+import { $, G, R } from './state.js?v=5';
+import { AC, crowdTick, roar, sfx, tone } from './audio.js?v=5';
+import { ambience, arena, cam, daytime, lens, puffs, quality, ren, scene, world } from './arena.js?v=5';
+import { enemy, fighters } from './enemy.js?v=5';
+import { action, clampArena, drama, handAnim, physics, player, startRound } from './combat.js?v=5';
+import { cityTick, crewTick, dayTick, dummyStrike, groundY } from './city.js?v=5';
+import { hud, restHands, showResult, stroll } from './ui.js?v=5';
 
 let beatAt=0;
 let beat=0;

@@ -1,12 +1,12 @@
 // Бой: оружие, удары, кровь, ragdoll
 // Первая строка задаёт порядок загрузки модулей, не удаляйте и не переставляйте её
-import './enemy.js';
-import { $, G, NAMES, R, REC, V, W, champ, clamp, fresh, isLong, joy, keys, save, saveRec, t01 } from './state.js';
-import { AC, chop, clang, creak, crowdCry, fanfare, flesh, grunt, initAudio, later, noise, roar, scream, squelch, swoosh, tearSound, thud, tone } from './audio.js';
-import { SK, box, cam, canvasTex, cyl, daytime, domes, dummy, emperor, footprint, gate, gore, grp, lathe, lens, lensBlood, limb, mat, mats, mk, plane, pool, pools, prints, puff, put3, ren, scene, spGeo, spPos, spark, sparks, sph, splat, stains, steps, tun, wallStain, walls } from './arena.js';
-import { ARM, DOWN, MX, SKIN_L, SKIN_T, T, TQ, TQ2, brain, buildEnemy, cleanSkin, cutElbow, habit, headHit, rig, torsoGeo, wound } from './enemy.js';
-import { cleaners, dummyStrike, medics, resetCity, reward, startCrew } from './city.js';
-import { dim, judge, panelOpen, setExplore } from './ui.js';
+import './enemy.js?v=5';
+import { $, G, NAMES, R, REC, V, W, champ, clamp, fresh, isLong, joy, keys, save, saveRec, t01 } from './state.js?v=5';
+import { AC, chop, clang, creak, crowdCry, fanfare, flesh, grunt, initAudio, later, noise, roar, scream, squelch, swoosh, tearSound, thud, tone } from './audio.js?v=5';
+import { SK, box, cam, canvasTex, cyl, daytime, domes, dummy, emperor, footprint, gate, gore, grp, lathe, lens, lensBlood, limb, mat, mats, mk, plane, pool, pools, prints, puff, put3, ren, scene, spGeo, spPos, spark, sparks, sph, splat, stains, steps, tun, wallStain, walls } from './arena.js?v=5';
+import { ARM, DOWN, MX, SKIN_L, SKIN_T, T, TQ, TQ2, brain, buildEnemy, cleanSkin, cutElbow, habit, headHit, rig, torsoGeo, wound } from './enemy.js?v=5';
+import { cleaners, dummyStrike, medics, resetCity, reward, startCrew } from './city.js?v=5';
+import { dim, judge, panelOpen, setExplore } from './ui.js?v=5';
 
 let heart=0,roared=false;
 function resetDrama(){G.conc=G.kneel=0;roared=false;judge.style.display=dim.style.opacity='';judge.style.display='none';dim.style.opacity=0;ren.domElement.style.filter='';tun.visible=true;gate.position.y=0;creak()}

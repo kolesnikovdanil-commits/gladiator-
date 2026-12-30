@@ -1,10 +1,10 @@
 // Противник: тело, кожа, искусственный интеллект
 // Первая строка задаёт порядок загрузки модулей, не удаляйте и не переставляйте её
-import './arena.js';
-import { G, R, V, W, champ, clamp, isLong, t01 } from './state.js';
-import { clang, swoosh, thud } from './audio.js';
-import { box, canvasTex, cyl, dummy, grain, grp, limb, mats, mk, pool, puff, sph } from './arena.js';
-import { bleed, clampArena, emit, equip, hurt, live, nearest, note, reach, setDecal, spend, streaks, tickFighter, walked } from './combat.js';
+import './arena.js?v=5';
+import { G, R, V, W, champ, clamp, isLong, t01 } from './state.js?v=5';
+import { clang, swoosh, thud } from './audio.js?v=5';
+import { box, canvasTex, cyl, dummy, grain, grp, limb, mats, mk, pool, puff, sph } from './arena.js?v=5';
+import { bleed, clampArena, emit, equip, hurt, live, nearest, note, reach, setDecal, spend, streaks, tickFighter, walked } from './combat.js?v=5';
 
 // Бойцы: кожа, сталь, пот
 const skinTex=body=>canvasTex(256,(x,n)=>{grain(x,n,232,26);x.lineCap='round';const line=(c,w,...p)=>{x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(p[0],p[1]);x.quadraticCurveTo(p[2],p[3],p[4],p[5]);x.stroke()};
