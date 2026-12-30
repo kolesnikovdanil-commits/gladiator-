@@ -89,7 +89,6 @@ h1{margin:4px;font-size:clamp(24px,6vw,46px);color:#d9ae5f}
   const originalConnect = window.AudioNode && AudioNode.prototype.connect;
   let soundOn = true;
   let paused = false;
-  let mainMenuInstalled = false;
   try { soundOn = localStorage.getItem('glad_sound') !== 'off' } catch (e) {}
 
   if (originalConnect) {
@@ -163,23 +162,6 @@ h1{margin:4px;font-size:clamp(24px,6vw,46px);color:#d9ae5f}
   new MutationObserver(syncPauseVisibility).observe(menu, {attributes:true, attributeFilter:['style']});
   syncPauseVisibility();
 
-  new MutationObserver(() => {
-    if (mainMenuInstalled) return;
-    const oldStart = menu.querySelector('button');
-    if (!oldStart) return;
-    const originalStart = oldStart.onclick;
-    const progress = menu.textContent.match(/Бой\s+(\d+)\s+из\s+50/i);
-    mainMenuInstalled = true;
-    menu.innerHTML = `<h1>Gladiator: Colosseum</h1><div class="menu-status">Бой ${progress ? progress[1] : '1'} из 50</div><button class="menu-primary" id="main-continue-btn">Продолжить / В бой</button><button class="menu-secondary" id="new-game-btn">Новая игра (сброс прогресса)</button><button class="menu-secondary sound-toggle">Звук: Вкл</button>`;
-    document.getElementById('main-continue-btn').addEventListener('click', originalStart);
-    document.getElementById('new-game-btn').addEventListener('click', () => {
-      try { localStorage.removeItem('glad') } catch (e) {}
-      location.reload();
-    });
-    menu.querySelector('.sound-toggle').addEventListener('click', toggleSound);
-    updateSoundButtons();
-    syncPauseVisibility();
-  }).observe(menu, {childList:true});
   updateSoundButtons();
 })();
 </script>
