@@ -7,7 +7,7 @@ import { ambience, arena, cam, daytime, lens, puffs, quality, ren, scene, world 
 import { enemy, fighters } from './enemy.js';
 import { action, clampArena, drama, handAnim, physics, player, startRound } from './combat.js';
 import { cityTick, crewTick, dayTick, dummyStrike, groundY } from './city.js';
-import { button, hud, menu, restHands, showResult, stroll } from './ui.js';
+import { hud, restHands, showResult, stroll } from './ui.js';
 
 let beatAt=0;
 let beat=0;
@@ -33,5 +33,5 @@ function loop(now){requestAnimationFrame(loop);const real=Math.min(.05,Math.max(
  ren.render(scene,cam)}
 daytime();
 requestAnimationFrame(loop);
-menu(`<h1>Gladiator: Colosseum</h1><div>Бой ${G.S.round} из 50. Одно поражение, и всё сначала.</div><div style="font-size:14px">Телефон: джойстик слева, свайп для обзора, кнопки справа.<br>Компьютер: WASD, мышь, ЛКМ удар (держать: сильный), ПКМ блок, Shift рывок, пробел уклон, F или колесо: пинок, E действие, Q толчок щитом.</div>`);
-button('В бой',startRound);
+document.querySelector('#menu .menu-status').textContent = `Бой ${G.S.round} из 50`;
+$('main-continue-btn').addEventListener('click', startRound);
