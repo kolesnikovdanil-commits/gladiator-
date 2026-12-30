@@ -3,7 +3,7 @@
 import './combat.js';
 import { $, G, R, REC, TOUCH, V, clamp, rep, save } from './state.js';
 import { gateSound, noise, roar, thud, worldAudio } from './audio.js';
-import { D, TEX, armsM, bandM, beardM, blot, bodiesM, box, cam, canvasTex, clouds, cone, cyl, daytime, domes, fire, floor, folds, glowTex, gore, grain, hairM, headsM, hemM, lathe, mat, mats, mk, place, points, pool, pools, prints, puff, rayGeo, rayMat, scene, sky, sph, stains, steps, stroke, sun, walls, wing } from './arena.js';
+import { D, TEX, armsM, bandM, beardM, blot, bodiesM, box, cam, canvasTex, clouds, cone, cyl, daytime, domes, fire, floor, folds, glowTex, gore, grain, hairM, headsM, hemM, lathe, limb, mat, mats, mk, place, points, pool, pools, prints, puff, rayGeo, rayMat, scene, sky, sph, stains, steps, stroke, sun, walls, wing } from './arena.js';
 import { chargeEnd, clampArena, hands, note, puddles, showWeapons, specks, streaks, weapon } from './combat.js';
 import { act, panelOpen, spot, upgrades } from './ui.js';
 
@@ -486,6 +486,7 @@ function extraTick(dt,real){const t=performance.now()/1000;
 // ===== Персонал арены, носилки, лазарет =====
 let crewGen=null,hospital=null;
 const crewPos=[];
+const ARENA_GATE={x:0,wallZ:12.8,insideZ:10.8,outsideZ:14.6,halfWidth:1.3};
 D(box,0x1a0f08,-12.8,1.2,0,.25,2.4,2,scene);
 for(const z of[-1.15,1.15])D(box,0x6b4a2a,-12.7,1.3,z,.3,2.6,.25,scene);
 D(box,0x6b4a2a,-12.7,2.65,0,.3,.25,2.6,scene);
@@ -496,15 +497,34 @@ function man(g,x,z,tunic,apron){const m=new THREE.Group();m.position.set(x,0,z);
 if(apron)mk(box,0x4a2c17,top,0,1,.2,.36,.75,.05);mk(cyl,0xb07a52,top,0,1.6,0,.12,.14,.12);
  part_(headHi,skinM({color:0xb98260,vertexColors:true}),top,0,1.74,0).scale.y=1.12;for(const k of[-1,1])part_(eyeHi,eyeM,top,k*.05,1.765,.128).scale.set(.032,.019,.022);
  part_(new THREE.SphereGeometry(.164,32,16,0,6.29,0,1.35),new THREE.MeshStandardMaterial({color:0x1c1008,roughness:.9,bumpMap:humanTex,bumpScale:.03}),top,0,1.76,-.015).rotation.x=-.4;
- m.limbs=[-.11,.11].map(a=>{const p=part_(legHi,sk,m,a,.9,0);part_(footHi,new THREE.MeshStandardMaterial({color:0x9a6a48,vertexColors:true}),p,0,0,0);return p}).concat([-.29,.29].map(a=>part_(armHi,sk,top,a,1.42,0)));return m}
+ m.limbs=[-.11,.11].map(a=>{const p=part_(legHi,sk,m,a,.9,0);part_(footHi,new THREE.MeshStandardMaterial({color:0x9a6a48,vertexColors:true}),p,0,0,0);return p});
+ m.forearms=[];m.hands=[];
+ for(const side of[-1,1]){const arm=new THREE.Group();arm.position.set(side*.29,1.42,0);top.add(arm);arm.userData.bone=limb(arm,0xb98260,.078,.068,.34,-.17);
+  const fore=new THREE.Group();fore.position.y=-.34;arm.add(fore);fore.userData.bone=limb(fore,0xb98260,.064,.052,.29,-.145);
+  const hand=new THREE.Group();hand.position.y=-.29;fore.add(hand);part_(sph,sk,hand,0,0,0,.09,.105,.075);
+  for(let i=0;i<4;i++)part_(cyl,sk,hand,(i-1.5)*.021,-.025,.045,.018,.075,.018).rotation.x=.55;
+  m.limbs.push(arm);m.forearms.push(fore);m.hands.push(hand)}
+ return m}
+const DOWN=V(0,-1,0),ARM_Q=new THREE.Quaternion(),HAND_Q=new THREE.Quaternion(),STRETCHER_Q=new THREE.Quaternion();
+function poseArmTo(m,i,target,bend=.1){const side=i?1:-1,arm=m.limbs[i+2],fore=m.forearms[i],shoulder=V(side*.29,1.42,0),elbow=shoulder.clone().lerp(target,.5).add(V(side*bend,0,0)),upper=elbow.sub(shoulder),lower=target.clone().sub(elbow),upperLen=upper.length(),upperBone=arm.userData.bone,lowerBone=fore.userData.bone;
+ arm.position.copy(V(side*.29,1.42,0));arm.quaternion.setFromUnitVectors(DOWN,upper.clone().normalize());upperBone.position.y=-upperLen/2;upperBone.scale.y=upperLen/.34;
+ lower.applyQuaternion(ARM_Q.copy(arm.quaternion).invert());const lowerLen=lower.length();fore.position.set(0,-upperLen,0);fore.quaternion.setFromUnitVectors(DOWN,lower.clone().normalize());lowerBone.position.y=-lowerLen/2;lowerBone.scale.y=lowerLen/.29;m.hands[i].position.y=-lowerLen}
+function setCarryArms(m){poseArmTo(m,0,V(-.52,.75,0),.1);poseArmTo(m,1,V(.52,.75,0),.1)}
+function holdBox(m,c){const center=m.top.localToWorld(V(0,.65,0)),orientation=m.top.getWorldQuaternion(STRETCHER_Q),hand=m.hands[0];hand.attach(c);hand.updateWorldMatrix(true,false);
+ c.position.copy(hand.worldToLocal(center));hand.getWorldQuaternion(HAND_Q);c.quaternion.copy(HAND_Q.invert().multiply(orientation))}
+function gripToStretcher(m,s){if(!m.grips)return;s.updateWorldMatrix(true,false);for(let i=0;i<2;i++){const hand=m.hands[i],grip=m.grips[i];hand.updateWorldMatrix(true,false);hand.getWorldQuaternion(HAND_Q);s.getWorldQuaternion(STRETCHER_Q);grip.quaternion.copy(HAND_Q.invert().multiply(STRETCHER_Q))}}
+function constrainCrew(o){const p=o.position;if(p.z<ARENA_GATE.wallZ-1.3){const r=Math.hypot(p.x,p.z);if(r>12.25){p.x*=12.25/r;p.z*=12.25/r}}
+ else if(p.z<ARENA_GATE.outsideZ+.2)p.x=clamp(p.x,ARENA_GATE.x-ARENA_GATE.halfWidth,ARENA_GATE.x+ARENA_GATE.halfWidth)}
 function*walk(units,speed){let busy=true;while(busy){const dt=yield;busy=false;for(const u of units){const{o,path}=u;if(!path.length)continue;busy=true;
   const[x,z]=path[0],dx=x-o.position.x,dz=z-o.position.z,d=Math.hypot(dx,dz),s=speed*dt,px=o.position.x,pz=o.position.z;
   if(d<=s+.02){o.position.x=x;o.position.z=z;path.shift()}else{o.position.x+=dx/d*s;o.position.z+=dz/d*s;o.rotation.y=Math.atan2(dx,dz);
    if(o.position.z>19){const bx=o.position.x,bz=o.position.z;collide(o.position,.4);if(Math.hypot(o.position.x-bx,o.position.z-bz)>s*.5){o.position.x-=dz/d*s;o.position.z+=dx/d*s;collide(o.position,.4);if((u.n=(u.n||0)+1)>200){u.n=0;path.shift()}}}}
+  constrainCrew(o);
   if(o.userData.step)o.userData.step(Math.hypot(o.position.x-px,o.position.z-pz),dt);
-  else{const t=performance.now()/120;o.limbs.forEach((l,i)=>l.rotation.x=Math.sin(t+(i%3?3.14:0))*.5)}}}
+  else{const t=performance.now()/120;o.limbs.slice(0,2).forEach((l,i)=>l.rotation.x=Math.sin(t+(i?3.14:0))*.5)}}}
  for(let t=0;t<.3;){const dt=yield;t+=dt;units.forEach(u=>u.o.userData.step&&u.o.userData.step(0,dt))}}
 function*pause(s,f){for(let t=0;t<s;){const dt=yield;t+=dt;f&&f(t,dt)}}
+const ease=k=>k*k*(3-2*k);
 function findSpot(){for(const[x,z]of[[-19,23],[19,23],[-19,36],[19,36],[-19,58],[19,61],[-12,62],[12,45]])if(!solids.some(s=>x+3.5>s[0]&&x-3.5<s[2]&&z+3>s[1]&&z-3<s[3]))return[x,z];return[-19,23]}
 function buildHospital(){const[x,z]=findSpot(),g=new THREE.Group(),face=x<0?1:-1;g.position.set(x,0,z);scene.add(g);
  D(box,0xb9a488,0,.05,0,6,.1,5,g);D(box,0xd8c6a4,-2.9*face,1.7,0,.3,3.4,5,g);for(const s of[-2.4,2.4])D(box,0xd8c6a4,0,1.7,s,6,3.4,.25,g);D(box,0x9a3f26,0,3.55,0,6.5,.3,5.6,g);
@@ -520,11 +540,12 @@ function buildHospital(){const[x,z]=findSpot(),g=new THREE.Group(),face=x<0?1:-1
 function stretcher(){const s=new THREE.Group();G.round.add(s);
  for(const x of[-.42,.42]){mk(cyl,0x8a5a2a,s,x,0,0,.085,3.5,.085).rotation.x=Math.PI/2;for(const z of[-1.63,1.63])mk(cyl,0x3a200d,s,x,0,z,.1,.26,.1).rotation.x=Math.PI/2}
  mk(box,0xd8c7a0,s,0,.025,0,.84,.035,2.3);for(const z of[-1.17,1.17])mk(cyl,0x6b4a2a,s,0,0,z,.07,.9,.07).rotation.z=Math.PI/2;
- const men=[1,-1].map(d=>{const m=man(s,0,d*1.96,0xe4d8c0);for(const[i,k]of[[2,-1],[3,1]]){const v=V(k*.13,-.57,-d*.26);m.limbs[i].scale.y=v.length()/.62;m.limbs[i].quaternion.setFromUnitVectors(V(0,-1,0),v.normalize())}return m});
+ const men=[1,-1].map(d=>{const m=man(s,0,d*1.96,0xe4d8c0);m.grips=m.hands.map(hand=>{const grip=new THREE.Group();hand.add(grip);mk(cyl,0x3a200d,grip,0,0,0,.105,.28,.105).rotation.x=Math.PI/2;return grip});return m});
  let h=.85,walkCycle=0,amp=0;
  const pose=()=>{const bob=Math.abs(Math.sin(walkCycle))*.05*amp,c=Math.max(0,.85-h),leg=Math.cos(walkCycle)*.45*amp;
   s.position.y=h+bob;
-  for(const m of men){m.position.y=-(h+bob);m.top.position.y=bob-c;m.limbs.slice(0,2).forEach((l,i)=>{l.position.y=.9-c+bob;l.scale.y=(.9-c+bob)/.9;l.rotation.x=i?-leg:leg})}};
+  for(let i=0;i<men.length;i++){const m=men[i],d=i?-1:1;m.position.y=-(h+bob);m.top.position.y=bob-c;m.limbs.slice(0,2).forEach((l,j)=>{l.position.y=.9-c+bob;l.scale.y=(.9-c+bob)/.9;l.rotation.x=j?-leg:leg});
+   poseArmTo(m,0,V(-.42,h+c,-d*.33));poseArmTo(m,1,V(.42,h+c,-d*.33));gripToStretcher(m,s)}};
  const lift=v=>{h=v;pose()};
  s.userData.step=(dist,dt)=>{walkCycle+=dist*4.4;amp+=((dist>1e-4?1:0)-amp)*Math.min(1,10*dt);pose()};
  lift(.85);return{s,men,lift}}
@@ -541,8 +562,8 @@ export function*medics(){const at=G.E.pos.clone();yield*pause(.8);const{s,men,li
  G.E.torso.add(H.stain);G.E.torso.add(H.bandage);H.stain.position.set(0,.13,-.205);H.stain.scale.set(.18,.12,.015);H.bandage.position.set(-.04,.18,-.22);H.bandage.scale.set(.38,.13,.025);
  const patient={fighter:G.E,mesh:patientMesh,bed:H.bed,hp:G.E.hp,maxHp:G.E.max,time:0,discharge:0,phase:'examination',hospital:H};
  H.bed.userData.patient=patient;G.patients.push(patient);
- u.path=[[-12.4,0]];yield*walk([u],2.3);yield*pause(.8,t=>lift(.85*Math.min(1,t/.8)));
- u.path=[[-14,15]];yield*walk([u],2.3);G.round.remove(s)}
+ u.path=[[ARENA_GATE.x,H.z],[ARENA_GATE.x,20],[ARENA_GATE.x,ARENA_GATE.outsideZ]];yield*walk([u],2.3);
+ G.round.remove(s)}
 function updatePatients(dt){for(const p of [...G.patients]){p.time+=dt;const t=p.time,H=p.hospital;
   p.phase=t<3?'examination':t<7?'bandaging':t<9?'medicine':'recovery';
   H.stain.material.opacity=.7*(1-clamp((t-1)/8,0,1));H.bandage.material.opacity=clamp((t-3)/2,0,1)*(1-clamp((t-9)/12,0,1));
@@ -591,7 +612,7 @@ function*carryCorpse(){G.corpse=null;
   yield*pause(.45,()=>lean(men[1],0,0));
  }
  yield*pause(1,t=>lift(.85*Math.min(1,t)));
- u.path=[[-12.4,0]];yield*walk([u],1.8);
+ u.path=[[ARENA_GATE.x,ARENA_GATE.insideZ],[ARENA_GATE.x,ARENA_GATE.outsideZ]];yield*walk([u],1.8);
  G.round.remove(s);loads.forEach(L=>L.c.visible=false);G.E.skins&&G.E.skins.forEach(o=>o.m.visible=false)}
 export function*cleaners(){yield*pause(4.5);if(G.corpse)yield*carryCorpse()}
 const BM=()=>[stains,streaks,specks,prints,gore,domes,walls];
@@ -612,46 +633,53 @@ function chest(g,x,z){const c=new THREE.Group();c.position.set(x,0,z);g.add(c);
  mk(box,0x55331a,c,0,.22,0,.95,.44,.72);for(const x of[-.47,.47])mk(box,0x8a5a2a,c,x,.24,0,.06,.5,.76);
  for(const z of[-.35,.35])mk(box,0x8a5a2a,c,0,.24,z,.95,.5,.06);
  const lid=new THREE.Group();lid.position.set(0,.49,-.35);c.add(lid);mk(box,0x6b4a2a,lid,0,0,.35,.95,.08,.72);c.userData.lid=lid;
- for(const y of[.08,.38])mk(box,0xa67c2a,c,0,y,.38,.9,.035,.035);
+ for(const x of[-.49,.49])mk(box,0xa67c2a,c,x,.31,0,.035,.07,.28);
+ lid.rotation.x=-1.25;c.userData.collisionRadius=.8;
  return c}
 function*sweeper(){const g=new THREE.Group();G.round.add(g);yield*pause(8);
- const w=man(g,-12.4,1.2,0x5a4a36,true),rake=new THREE.Group();rake.position.set(.2,1,.3);rake.rotation.x=-.8;w.top.add(rake);mk(cyl,0x6b4a2a,rake,0,-.35,0,.06,1.5,.06);mk(box,0x7a5a30,rake,0,-1.1,0,.7,.1,.18);crewPos.push(w.position);
+ const w=man(g,-12.4,1.2,0x5a4a36,true),rake=new THREE.Group();rake.position.set(0,-.04,0);rake.rotation.x=-.22;w.hands[0].add(rake);mk(cyl,0x6b4a2a,rake,0,-.34,0,.06,.82,.06);mk(box,0x7a5a30,rake,0,-.73,0,.62,.1,.18);crewPos.push(w.position);
  G.cleaning.phase='blood';
  while(true){const left=bloodSpots();if(!left.length)break;
   const dist=b=>Math.hypot(b.x-w.position.x,b.z-w.position.z),t=left.reduce((a,b)=>dist(b)<dist(a)?b:a);
-  yield*walk([{o:w,path:[[t.x,t.z]]}],3.6);w.rotation.y=Math.PI/2;puff(t.x,t.z);
-  w.limbs[2].rotation.x=-.7;w.limbs[3].rotation.x=-.7;rake.rotation.x=-.8;
+  const radius=Math.hypot(t.x,t.z),tx=radius>12? t.x*12/radius:t.x,tz=radius>12?t.z*12/radius:t.z;
+  yield*walk([{o:w,path:[[tx,tz]]}],3.6);w.rotation.y=Math.PI/2;puff(tx,tz);
+  w.top.rotation.x=.12;w.limbs[2].rotation.x=-.7;w.forearms[0].rotation.x=.35;rake.rotation.x=-.22;
   const n=yield*wipe(t.x,t.z,1.8);if(n)G.cleaning.blood+=n;
-  yield*pause(.2,k=>rake.rotation.x=-.8+Math.sin(k*11)*.35);w.limbs[2].rotation.x=w.limbs[3].rotation.x=0}
- scrub();G.cleaning.phase='chest';
- const boxItem=chest(G.round,-14,14.4);yield*walk([{o:w,path:[[-14,14.4]]}],3.2);
- const start=boxItem.getWorldPosition(V(0,0,0)),hand=V(0,0,0);w.top.localToWorld(hand.set(0,.72,.48));
- yield*pause(.65,t=>{const k=Math.min(1,t/.65);w.limbs[2].rotation.x=-1.05*k;boxItem.position.lerpVectors(start,hand,k)});
- w.top.attach(boxItem);boxItem.position.set(0,.72,.48);yield*walk([{o:w,path:[[-12.4,0]]}],3.1);
- w.rotation.y=0;G.round.attach(boxItem);const chestY=boxItem.position.y;
- yield*pause(.4,t=>boxItem.position.y=chestY*(1-Math.min(1,t/.4)));
- yield*pause(.45,t=>boxItem.userData.lid.rotation.x=-1.25*Math.min(1,t/.45));
+  yield*pause(.2,k=>{rake.rotation.x=-.22+Math.sin(k*11)*.22;w.top.rotation.x=.12+Math.sin(k*11)*.04});w.limbs[2].rotation.x=w.forearms[0].rotation.x=0;w.top.rotation.x=0}
+ scrub();w.hands[0].remove(rake);G.cleaning.phase='chest';
+ const boxItem=chest(G.round,ARENA_GATE.x,ARENA_GATE.outsideZ-.4);G.cleaning.chest=boxItem;
+ yield*walk([{o:w,path:[[ARENA_GATE.x,ARENA_GATE.insideZ],[ARENA_GATE.x,ARENA_GATE.outsideZ-.4]]}],3.2);
+ w.rotation.y=Math.PI;setCarryArms(w);
+ const start=boxItem.getWorldPosition(V(0,0,0)),hand=V(0,0,0);
+ yield*pause(.75,t=>{const k=ease(Math.min(1,t/.75));w.top.rotation.x=.22*k;w.limbs[2].rotation.x=-.35*k;w.limbs[3].rotation.x=-.35*k;hand.copy(w.top.localToWorld(V(0,.65,0)));boxItem.position.lerpVectors(start,hand,k)});
+ setCarryArms(w);holdBox(w,boxItem);w.carryingBox=true;
+ w.userData.step=(dist,dt)=>{w.walk=(w.walk||0)+dist*4.4;const leg=Math.cos(w.walk)*.38;w.limbs[0].rotation.x=leg;w.limbs[1].rotation.x=-leg;w.top.position.y=Math.abs(Math.sin(w.walk))*.025;
+  if(w.carryingBox)setCarryArms(w);else if(w.itemHeld){poseArmTo(w,0,V(-.42,.78,.08));poseArmTo(w,1,V(.36,1.05,-.08));w.forearms[1].rotation.x=.25}else{poseArmTo(w,0,V(-.34,1.02,0));poseArmTo(w,1,V(.34,1.02,0))}};
+ yield*walk([{o:w,path:[[ARENA_GATE.x,ARENA_GATE.insideZ]]}],3.1);
+ w.rotation.y=0;G.round.attach(boxItem);boxItem.position.set(ARENA_GATE.x,.02,ARENA_GATE.insideZ);boxItem.rotation.set(0,0,0);w.top.rotation.x=0;w.top.position.y=0;w.carryingBox=false;
  G.cleaning.phase='weapons';
  while(G.items.length){
   const it=G.items.reduce((a,b)=>Math.hypot(a.mesh.position.x-w.position.x,a.mesh.position.z-w.position.z)<Math.hypot(b.mesh.position.x-w.position.x,b.mesh.position.z-w.position.z)?a:b);
   const x=it.mesh.position.x,z=it.mesh.position.z;yield*walk([{o:w,path:[[x,z]]}],3.2);w.rotation.y=Math.atan2(x-w.position.x,z-w.position.z);
-  yield*pause(.55,t=>{const k=Math.min(1,t/.55);w.top.rotation.x=.45*k;w.limbs[2].rotation.x=-1.15*k});
+  yield*pause(.6,t=>{const k=ease(Math.min(1,t/.6));w.top.rotation.x=.38*k;w.limbs[2].rotation.x=-.75*k;w.forearms[0].rotation.x=.55*k});
   G.bodies=G.bodies.filter(b=>b.item!==it);G.round.attach(it.mesh);const from=it.mesh.position.clone();
-  yield*pause(.65,t=>{const k=Math.min(1,t/.65);it.mesh.position.lerpVectors(from,w.top.localToWorld(V(0,.5,.38)))});
-  w.top.attach(it.mesh);it.mesh.position.set(0,.5,.38);
+  const handPos=w.hands[0].getWorldPosition(V(0,0,0));
+  yield*pause(.65,t=>{const k=ease(Math.min(1,t/.65));it.mesh.position.lerpVectors(from,handPos,k)});
+  w.hands[0].attach(it.mesh);it.mesh.position.set(0,0,0);it.mesh.rotation.set(0,0,0);w.itemHeld=true;
   const dest=boxItem.getWorldPosition(V(0,0,0));yield*walk([{o:w,path:[[dest.x,dest.z]]}],3.2);
-  boxItem.attach(it.mesh);const target=V(-.25+(G.cleaning.weapons%3)*.25,.25+Math.floor(G.cleaning.weapons/3)*.08,-.2+Math.floor(G.cleaning.weapons/3)*.18),start=it.mesh.position.clone(),scale=it.mesh.scale.clone();
-  yield*pause(.45,t=>{const k=Math.min(1,t/.45);it.mesh.position.lerpVectors(start,target,k);it.mesh.scale.lerpVectors(scale,scale.clone().multiplyScalar(.45),k)});
-  it.mesh.rotation.set(Math.PI/2,0,G.cleaning.weapons*.7);
-  G.items.splice(G.items.indexOf(it),1);G.bodies=G.bodies.filter(b=>b.item!==it);G.cleaning.weapons++;
-  yield*pause(.45,t=>{const k=1-Math.min(1,t/.45);w.top.rotation.x=.45*k;w.limbs[2].rotation.x=-.8*k});
+  boxItem.attach(it.mesh);const index=G.cleaning.weapons,col=index%3,row=Math.floor(index/3),target=V((col-1)*.24,.5+row*.1,(col-1)*.16),start=it.mesh.position.clone(),fromRot=it.mesh.quaternion.clone();
+  const toRot=new THREE.Quaternion().setFromEuler(new THREE.Euler(1.05+Math.sin(index*2.1)*.22,Math.cos(index*1.7)*.2,index*.73)),scale=it.mesh.scale.clone(),factor=(it.k===4||it.k===5)? .34:(it.k===3||it.k===7)? .48:.58,loadedScale=scale.clone().multiplyScalar(factor);
+  yield*pause(.55,t=>{const k=ease(Math.min(1,t/.55));it.mesh.position.lerpVectors(start,target,k);it.mesh.scale.lerpVectors(scale,loadedScale,k);
+   it.mesh.quaternion.copy(fromRot).slerp(toRot,k)});
+  w.itemHeld=false;G.items.splice(G.items.indexOf(it),1);G.bodies=G.bodies.filter(b=>b.item!==it);G.cleaning.weapons++;
+  yield*pause(.45,t=>{const k=1-ease(Math.min(1,t/.45));w.top.rotation.x=.38*k;w.limbs[2].rotation.x=-.75*k;w.forearms[0].rotation.x=.55*k});
  }
- yield*pause(.4,t=>boxItem.userData.lid.rotation.x=-1.25*(1-Math.min(1,t/.4)));
  const pos=boxItem.getWorldPosition(V(0,0,0));yield*walk([{o:w,path:[[pos.x,pos.z]]}],2.8);
- const ground=boxItem.getWorldPosition(V(0,0,0));G.round.attach(boxItem);const handPos=w.top.localToWorld(V(0,.72,.48));
- yield*pause(.65,t=>{const k=Math.min(1,t/.65);boxItem.position.lerpVectors(ground,handPos,k);w.limbs[2].rotation.x=-1.05*(1-k)});
- w.top.attach(boxItem);boxItem.position.set(0,.72,.48);yield*walk([{o:w,path:[[-14,15]]}],2.7);
- w.top.remove(boxItem);boxItem.traverse(o=>{if(o.isMesh)o.geometry.dispose()});G.round.remove(w);
+ const ground=boxItem.getWorldPosition(V(0,0,0));G.round.attach(boxItem);boxItem.position.set(ARENA_GATE.x,.02,ARENA_GATE.insideZ);boxItem.rotation.set(0,0,0);
+ yield*pause(.75,t=>{const k=ease(Math.min(1,t/.75));w.limbs[2].rotation.x=-.35*(1-k);w.limbs[3].rotation.x=-.35*(1-k);hand.copy(w.top.localToWorld(V(0,.65,0)));boxItem.position.lerpVectors(ground,hand,k)});
+ w.top.rotation.x=0;setCarryArms(w);holdBox(w,boxItem);w.carryingBox=true;
+ yield*walk([{o:w,path:[[ARENA_GATE.x,ARENA_GATE.insideZ],[ARENA_GATE.x,ARENA_GATE.outsideZ]]}],2.7);
+ w.hands[0].remove(boxItem);G.round.remove(w);
  G.cleaning.phase='return'}
 function*both(...g){g.forEach(x=>x.next());let dt=yield;while(g.length){g=g.filter(x=>!x.next(dt).done);dt=yield}}
 export function startCrew(make){G.S.dirty=1;save();G.cleaning={phase:'body',blood:0,weapons:0,done:false};crewPos.length=0;crewGen=both(make(),sweeper());crewGen.round=G.round;crewGen.next()}
