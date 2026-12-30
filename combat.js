@@ -47,7 +47,7 @@ function bisect(){G.E.split=true;const t=G.E.torso,hips=G.E.hips=grp(G.E.mesh,0,
  const gut=new THREE.MeshPhongMaterial({color:0xa8404a,shininess:110,specular:0xffaaaa});
  for(const[g,d]of[[t,-1],[hips,1]])for(let i=0;i<4;i++){const x=R(-.11,.11),z=R(-.07,.07),m=mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0,1,2,3,4].map(n=>V(x+(n?R(-.09,.09):0),-.03+d*n*.085,z+(n?R(-.07,.07):0)))),24,R(.022,.034),7),0x8a0505,g,0,0,0,1,1,1);m.material=gut}
  const c=t.getWorldPosition(V(0,0,0));for(let i=0;i<9;i++){const m=mk(sph,i%2?0x8a0505:0xa8404a,G.round,c.x,c.y,c.z,R(.05,.13),R(.04,.08),R(.05,.12));toss(m,V(R(-2,2),R(1,3),R(-2,2)))}}
-const puddles=[0,1].map(()=>{const m=new THREE.Mesh(plane,splat);m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);return m});
+export const puddles=[0,1].map(()=>{const m=new THREE.Mesh(plane,splat);m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);return m});
 export function weapon(k){const g=new THREE.Group(),iron=0xc4c8d0,wood=0x55331a,br=0xa67c2a,P=(x,y,sx,sy,sz,c)=>{const m=mk(box,c,g,x,y,0,sx,sy,sz);if(c===iron)m.material=mats.steel;return m};
  if(k!==6)for(let y=-.09;y<.1;y+=.03)mk(cyl,0x3a200d,g,0,y,0,.075,.02,.075).rotation.z=.25;
  if(k===1){P(0,0,.045,.16,.045,wood);P(0,.26,.07,.32,.02,iron)}
@@ -87,7 +87,7 @@ function disarm(f,quiet){const k=f.w||(f.sh?6:0);if(!k)return;if(f.w)f.w=0;else 
 export function equip(f,it){if(f===G.P&&AC){tone(1400,.12,.2,'square',900);noise(.08,3000,.2,'highpass')}const k=it.k;G.items.splice(G.items.indexOf(it),1);G.bodies=G.bodies.filter(b=>b.item!==it);G.round.remove(it.mesh);
  const old=k===6?(f.sh?6:0):f.w;if(old)dropItem(old,f.pos.clone().setY(1),V(0,2,0));if(k===6)f.sh=true;else{f.w=k;f.gore=[]}showWeapons(f)}
 export const nearest=(f,max,noShield)=>G.items.filter(i=>!(noShield&&i.k===6)).map(i=>[Math.hypot(i.mesh.position.x-f.pos.x,i.mesh.position.z-f.pos.z),i]).filter(a=>a[0]<max).sort((a,b)=>a[0]-b[0])[0]?.[1];
-export function startRound(){initAudio();G.E?.skins?.forEach(o=>o.m.geometry.dispose());scene.remove(G.round);G.round=new THREE.Group();scene.add(G.round);G.bodies=[];G.items=[];free.push(...G.drops);G.drops=[];G.decals=[];G.corpse=null;G.printN=G.stainN=0;prints.count=gore.count=stains.count=domes.count=G.domeN=0;G.fountains=[];pools.length=G.smallN=0;G.grow=[];dummy.scale.set(0,0,0);dummy.updateMatrix();clearDecals();cleanSkin();G.arteries=[];puddles.forEach(p=>p.visible=false);SKIN_L.roughness=SKIN_T.roughness=.85;G.cheerT=G.excite=0;G.crowdMoved=true;
+export function startRound(){if(G.cleaning&&!G.cleaning.done){note('Уборка арены ещё не закончена');return}G.cleaning=null;initAudio();if(!G.patients.some(p=>p.fighter===G.E))G.E?.skins?.forEach(o=>o.m.geometry.dispose());scene.remove(G.round);G.round=new THREE.Group();scene.add(G.round);G.bodies=[];G.items=[];free.push(...G.drops);G.drops=[];G.decals=[];G.corpse=null;G.printN=G.stainN=0;prints.count=gore.count=stains.count=domes.count=G.domeN=0;G.fountains=[];pools.length=G.smallN=0;G.grow=[];dummy.scale.set(0,0,0);dummy.updateMatrix();clearDecals();cleanSkin();G.arteries=[];puddles.forEach(p=>p.visible=false);SKIN_L.roughness=SKIN_T.roughness=.85;G.cheerT=G.excite=0;G.crowdMoved=true;
  resetCity();daytime();lens.forEach(o=>{o.life=0;o.e.style.display='none'});resetAction();setExplore(false);fanfare([196,262,330]);G.lock=3.5;G.over=false;G.stop=G.slow=G.shake=G.vigFlash=G.kick=0;G.tense=false;G.result=null;G.pitch=0;
  let n;do n=NAMES[Math.random()*NAMES.length|0];while(G.ename.endsWith(n));G.ename=(champ()?'Чемпион ':'')+n;
  const L=G.S.L,t=t01(),c=champ();
@@ -153,7 +153,7 @@ function finish(won,killer){G.over=true;later(900,()=>fanfare(won?[262,330,392,5
  const fought=G.S.round,last=won&&fought>=50;
  if(won){REC.best=Math.max(REC.best,fought);saveRec()}
  if(!won||last)G.S=fresh();else{G.S.round++;G.S.pts+=3;G.S.w=G.P.w;G.S.sh=G.P.sh;G.S.heal=0;reward()}
- save();G.result={won,last,fought};if(won)startCrew(cleaners)}
+ save();G.result={won,last,fought};startCrew(cleaners)}
 // Пинок, бросок, расправа
 const leg=grp(cam,.14,-1.2,-.3);
 put3(leg,lathe([[.06,-.35],[.085,-.1],[.075,.1],[.1,.35]],14),SK,0,0,0).rotation.x=1.57;

@@ -18,7 +18,7 @@ const sweat=pool(sph,new THREE.MeshPhongMaterial({color:0xddeeff,shininess:120,t
 sweat.count=40;
 export function headHit(){const h=G.E.head.getWorldPosition(V(0,0,0));G.slow=Math.max(G.slow,.45);for(let i=0;i<24;i++){const o=wet[sweatN++%40];o.t=1;o.p.copy(h);o.v.set(R(-2,2),R(0,2.6),R(-2,2))}
  for(let i=0;i<30;i++)emit(h.clone(),V(R(-2,2),R(-.5,2.5),R(-2,2)),R(.015,.04));if(G.drops.length>400)G.drops.splice(0,G.drops.length-400)}
-export function fighters(dt){bleed(dt);for(const m of LIMB)m.roughness=SKIN_T.roughness;if(G.E&&G.E.skins){G.E.mesh.parent.updateMatrixWorld(true);G.E.skins.forEach(drawSkin)}G.grow=G.grow.filter(o=>{o.t=Math.min(1,o.t+dt*1.6);o.m.scale.y=o.y*o.t;return o.t<1});
+export function fighters(dt){bleed(dt);for(const m of LIMB)m.roughness=SKIN_T.roughness;if(G.E&&G.E.skins){G.E.mesh.parent.updateMatrixWorld(true);G.E.skins.forEach(o=>drawSkin(o,G.E))}for(const p of G.patients||[])if(p.fighter.skins){p.mesh.parent.updateMatrixWorld(true);p.fighter.skins.forEach(o=>drawSkin(o,p.fighter))}G.grow=G.grow.filter(o=>{o.t=Math.min(1,o.t+dt*1.6);o.m.scale.y=o.y*o.t;return o.t<1});
  wet.forEach((o,i)=>{o.t-=dt;o.v.y-=6*dt;o.p.addScaledVector(o.v,dt);dummy.position.copy(o.p);dummy.rotation.set(0,0,0);dummy.scale.setScalar(o.t>0?.022:0);dummy.updateMatrix();sweat.setMatrixAt(i,dummy.matrix)});sweat.instanceMatrix.needsUpdate=true;
  if(!G.E||!G.E.flaps||dt<=0)return;SKIN_L.roughness=SKIN_T.roughness=.25+.6*clamp(G.E.st/G.E.maxSt,0,1);
  const open=G.E.swing?.055:.012;G.E.mouth.scale.y+=(open-G.E.mouth.scale.y)*Math.min(1,15*dt);G.E.teeth.visible=!!G.E.swing;
@@ -135,10 +135,10 @@ function skin(j,rad){const n=rad.length,pos=new Float32Array(n*33),uv=[],idx=[];
  const m=new THREE.Mesh(g,SKIN_L);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;G.round.add(m);return{j,rad,m}}
 function path(t,out){if(!skin.three)return out.lerpVectors(P0,P1,t);
  if(t<.36)return out.lerpVectors(P0,P1,t*2);if(t>.64)return out.lerpVectors(P1,P2,t*2-1);const u=(t-.36)/.28;Q0.lerpVectors(P0,P1,.72);Q1.lerpVectors(P1,P2,.28);return out.copy(Q0).multiplyScalar((1-u)*(1-u)).addScaledVector(P1,2*u*(1-u)).addScaledVector(Q1,u*u)}
-function drawSkin(o){const[a,b,c]=o.j;a[0].localToWorld(P0.set(0,a[1],0));b[0].localToWorld(P1.set(0,b[1],0));skin.three=!!c;if(c)c[0].localToWorld(P2.set(0,c[1],0));
+function drawSkin(o,f=G.E){const[a,b,c]=o.j;a[0].localToWorld(P0.set(0,a[1],0));b[0].localToWorld(P1.set(0,b[1],0));skin.three=!!c;if(c)c[0].localToWorld(P2.set(0,c[1],0));
  const at=o.m.geometry.attributes.position,n=o.rad.length;N.set(1,0,0).applyQuaternion(a[0].getWorldQuaternion(TQ));
  for(let i=0;i<n;i++){const t=i/(n-1);path(t,C);path(Math.min(1,t+.03),NEXT);path(Math.max(0,t-.03),T);T.subVectors(NEXT,T).normalize();N.addScaledVector(T,-N.dot(T)).normalize();B.crossVectors(T,N);
-  if(i<2)C.addScaledVector(T,i?-.03:-.075);const r=o.rad[i]*(G.E.wide||1);for(let k=0;k<11;k++){const q=k*.6283,cs=Math.cos(q)*r,sn=Math.sin(q)*r;at.setXYZ(i*11+k,C.x+N.x*cs+B.x*sn,C.y+N.y*cs+B.y*sn,C.z+N.z*cs+B.z*sn)}}
+  if(i<2)C.addScaledVector(T,i?-.03:-.075);const r=o.rad[i]*(f.wide||1);for(let k=0;k<11;k++){const q=k*.6283,cs=Math.cos(q)*r,sn=Math.sin(q)*r;at.setXYZ(i*11+k,C.x+N.x*cs+B.x*sn,C.y+N.y*cs+B.y*sn,C.z+N.z*cs+B.z*sn)}}
  at.needsUpdate=true;o.m.geometry.computeVertexNormals();const no=o.m.geometry.attributes.normal;for(let i=0;i<n;i++){const p=i*11,q=p+10,x=no.getX(p)+no.getX(q),y=no.getY(p)+no.getY(q),z=no.getZ(p)+no.getZ(q),l=Math.hypot(x,y,z)||1;no.setXYZ(p,x/l,y/l,z/l);no.setXYZ(q,x/l,y/l,z/l)}}
 export const TQ=new THREE.Quaternion(),TQ2=new THREE.Quaternion(),MX=new THREE.Matrix4(),DOWN=V(0,-1,0);
 export const torsoGeo=new THREE.LatheGeometry([[0,-.31],[.17,-.29],[.18,-.12],[.205,.02],[.265,.15],[.3,.26],[.29,.33],[.2,.39],[.1,.43],[.078,.47],[.075,.53]].map(p=>new THREE.Vector2(...p)),20);

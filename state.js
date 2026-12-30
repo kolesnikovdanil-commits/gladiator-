@@ -29,6 +29,7 @@ export const G = {
   lock: 2.5, over: true, stop: 0, slow: 0, shake: 0, vigFlash: 0,
   noteT: 0, tense: false, ename: '', pitch: 0, endT: 0,
   result: null, corpse: null, lastCrit: false,
+  cleaning: null, patients: [],
 
   // приёмы и постановка
   charge: 0, kick: 0, kickT: 0, kicked: false,
