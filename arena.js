@@ -279,10 +279,11 @@ const KEY=[// час, небо (зенит→горизонт), туман, пл
 KEY.push([24,...KEY[0].slice(1)]);
 const CA=new THREE.Color(),mix=(a,b,k)=>'#'+new THREE.Color(a).lerp(CA.set(b),k).getHexString();
 export function daytime(){let i=0;while(KEY[i+1][0]<=G.tod)i++;const a=KEY[i],b=KEY[i+1],k=(G.tod-a[0])/(b[0]-a[0]),n=j=>a[j]+(b[j]-a[j])*k;
- const t=sky.material.map,x=t.image.getContext('2d'),g=x.createLinearGradient(0,0,0,256);[0,.28,.42,.5,1].forEach((p,j)=>g.addColorStop(p,mix(a[j+1],b[j+1],k)));x.fillStyle=g;x.fillRect(0,0,256,256);t.needsUpdate=true;
- G.fogBase=n(7);scene.fog.color.set(mix(a[6],b[6],k));scene.fog.density=G.fogBase;sun.color.set(mix(a[8],b[8],k));sun.intensity=n(9);hemi.intensity=n(10);G.torchMul=n(11);
- const night=G.tod<5.5||G.tod>19.6,h=(G.tod-6)/12*Math.PI,dir=night?V(-.4,.75,-.3):V(Math.cos(h),Math.max(.13,Math.sin(h)),.22);dir.normalize();G.sunBase.copy(dir).multiplyScalar(24);sun.position.copy(G.sunBase);
+ if(!scene||!sun||!hemi||!sky)return;
+ const t=sky?.material?.map,x=t?.image?.getContext('2d');if(x){const g=x.createLinearGradient(0,0,0,256);[0,.28,.42,.5,1].forEach((p,j)=>g.addColorStop(p,mix(a[j+1],b[j+1],k)));x.fillStyle=g;x.fillRect(0,0,256,256);t.needsUpdate=true}
+ G.fogBase=n(7);if(scene.fog?.color)scene.fog.color.set(mix(a[6],b[6],k));if(scene.fog)scene.fog.density=G.fogBase;if(sun.color)sun.color.set(mix(a[8],b[8],k));sun.intensity=n(9);if(hemi)hemi.intensity=n(10);G.torchMul=n(11);
+ const night=G.tod<5.5||G.tod>19.6,h=(G.tod-6)/12*Math.PI,dir=night?V(-.4,.75,-.3):V(Math.cos(h),Math.max(.13,Math.sin(h)),.22);dir.normalize();G.sunBase.copy(dir).multiplyScalar(24);if(sun.position)sun.position.copy(G.sunBase);
  duskU.value=Math.max(0,1-Math.abs(G.tod-18)/1.8)*1.6+Math.max(0,1-Math.abs(G.tod-6.5))*.6;
- rays.children.forEach((m,j)=>{m.quaternion.setFromUnitVectors(V(0,1,0),dir);m.position.set(RAYAT[j][0],0,RAYAT[j][1]).addScaledVector(dir,11)});rayMat.color.copy(sun.color);rayMat.opacity=night?.02:.06+duskU.value*.04;
- clouds.material.color.copy(sun.color);clouds.material.opacity=night?.25:.85;lamps.forEach(l=>l.distance=G.torchMul>1?18:9);halo.position.copy(dir).multiplyScalar(55);halo.material.color.copy(sun.color);halo.scale.setScalar(night?5:9+duskU.value*8);
+ rays?.children?.forEach((m,j)=>{if(m?.quaternion)m.quaternion.setFromUnitVectors(V(0,1,0),dir);if(m?.position)m.position.set(RAYAT[j][0],0,RAYAT[j][1]).addScaledVector(dir,11)});if(rayMat?.color&&sun.color)rayMat.color.copy(sun.color);if(rayMat)rayMat.opacity=night?.02:.06+duskU.value*.04;
+ if(clouds?.material?.color&&sun.color)clouds.material.color.copy(sun.color);if(clouds?.material)clouds.material.opacity=night?.25:.85;lamps?.forEach(l=>{if(l)l.distance=G.torchMul>1?18:9});if(halo?.position)halo.position.copy(dir).multiplyScalar(55);if(halo?.material?.color&&sun.color)halo.material.color.copy(sun.color);if(halo?.scale)halo.scale.setScalar(night?5:9+duskU.value*8);
  if(Math.floor(G.tod)!==envHour){envHour=Math.floor(G.tod);envRT.dispose();envRT=pm.fromScene(es);G.env=envRT.texture;for(const m in mats)if(mats[m].envMap)mats[m].envMap=G.env}}
