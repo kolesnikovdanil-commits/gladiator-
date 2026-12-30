@@ -252,7 +252,7 @@ function moveNpc(p,dt){p.moving=false;
  let dx=p.tx-p.x,dz=p.tz-p.z,d=Math.hypot(dx,dz);
  if(d<.5){fade(0);if(p.path){p.i=(p.i+1)%p.path.length;p.tx=p.path[p.i][0]+p.off[0];p.tz=p.path[p.i][1]+p.off[1]}else{const w=WAY[Math.random()*WAY.length|0];p.tx=w[0]+R(-1.2,1.2);p.tz=w[1]+R(-1.2,1.2);p.wait=R(0,3)}return}
  dx/=d;dz/=d;
- const others=[...NPC.slice(0,npcCount).filter(n=>n!==p),...crewPos.map(c=>({x:c.x,z:c.z}))],army=p.kind==='legion',AV=2.2;
+ const others=NPC.slice(0,npcCount).filter(n=>n!==p&&(n.kind==='citizen'||n.kind==='legion')),army=p.kind==='legion',AV=2.2;
  let ax=0,az=0;const away=(ex,ez,e,R_,k)=>{if(e<R_&&e>.001){const f=((R_-e)/R_)*k;ax+=ex/e*f;az+=ez/e*f;if(ex*dx+ez*dz<0){const side=ex*dz-ez*dx>0?1:-1;ax+=dz*side*f;az-=dx*side*f}}};
  if(!army){for(const q of solids){const ex=p.x-clamp(p.x,q[0],q[2]),ez=p.z-clamp(p.z,q[1],q[3]);away(ex,ez,Math.hypot(ex,ez),AV,1.3)}
   for(const o of dummies)away(p.x-o.x,p.z-o.z,Math.hypot(p.x-o.x,p.z-o.z),2.8,2.5);
