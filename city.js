@@ -509,11 +509,11 @@ const DOWN=V(0,-1,0),ARM_Q=new THREE.Quaternion(),HAND_Q=new THREE.Quaternion(),
 function poseArmTo(m,i,target,bend=.1){const side=i?1:-1,arm=m.limbs[i+2],fore=m.forearms[i],shoulder=V(side*.29,1.42,0),elbow=shoulder.clone().lerp(target,.5).add(V(side*bend,0,0)),upper=elbow.sub(shoulder),lower=target.clone().sub(elbow),upperLen=upper.length(),upperBone=arm.userData.bone,lowerBone=fore.userData.bone;
  arm.position.copy(V(side*.29,1.42,0));arm.quaternion.setFromUnitVectors(DOWN,upper.clone().normalize());upperBone.position.y=-upperLen/2;upperBone.scale.y=upperLen/.34;
  lower.applyQuaternion(ARM_Q.copy(arm.quaternion).invert());const lowerLen=lower.length();fore.position.set(0,-upperLen,0);fore.quaternion.setFromUnitVectors(DOWN,lower.clone().normalize());lowerBone.position.y=-lowerLen/2;lowerBone.scale.y=lowerLen/.29;m.hands[i].position.y=-lowerLen}
-function setCarryArms(m){poseArmTo(m,0,V(-.52,.75,0),.1);poseArmTo(m,1,V(.52,.75,0),.1)}
-function holdBox(m,c){const center=m.top.localToWorld(V(0,.65,0)),orientation=m.top.getWorldQuaternion(STRETCHER_Q),hand=m.hands[0];hand.attach(c);hand.updateWorldMatrix(true,false);
- c.position.copy(hand.worldToLocal(center));hand.getWorldQuaternion(HAND_Q);c.quaternion.copy(HAND_Q.invert().multiply(orientation))}
+function setCarryArms(m){poseArmTo(m,0,V(-.29,.95,.42),.18);poseArmTo(m,1,V(.29,.95,.42),.18)}
 function gripToStretcher(m,s){if(!m.grips)return;s.updateWorldMatrix(true,false);for(let i=0;i<2;i++){const hand=m.hands[i],grip=m.grips[i];hand.updateWorldMatrix(true,false);hand.getWorldQuaternion(HAND_Q);s.getWorldQuaternion(STRETCHER_Q);grip.quaternion.copy(HAND_Q.invert().multiply(STRETCHER_Q))}}
-function constrainCrew(o){const p=o.position;if(p.z<ARENA_GATE.wallZ-1.3){const r=Math.hypot(p.x,p.z);if(r>12.25){p.x*=12.25/r;p.z*=12.25/r}}
+const SERVICE_DOOR={x:-12.8,z:0,insideX:-11.5,outsideX:-14,halfWidth:.75};
+function constrainCrew(o){const p=o.position;if(o.userData.serviceExit&&p.x<=SERVICE_DOOR.insideX&&Math.abs(p.z-SERVICE_DOOR.z)<=SERVICE_DOOR.halfWidth){p.z=clamp(p.z,SERVICE_DOOR.z-SERVICE_DOOR.halfWidth,SERVICE_DOOR.z+SERVICE_DOOR.halfWidth);return}
+ if(p.z<ARENA_GATE.wallZ-1.3){const r=Math.hypot(p.x,p.z);if(r>12.25){p.x*=12.25/r;p.z*=12.25/r}}
  else if(p.z<ARENA_GATE.outsideZ+.2)p.x=clamp(p.x,ARENA_GATE.x-ARENA_GATE.halfWidth,ARENA_GATE.x+ARENA_GATE.halfWidth)}
 function*walk(units,speed){let busy=true;while(busy){const dt=yield;busy=false;for(const u of units){const{o,path}=u;if(!path.length)continue;busy=true;
   const[x,z]=path[0],dx=x-o.position.x,dz=z-o.position.z,d=Math.hypot(dx,dz),s=speed*dt,px=o.position.x,pz=o.position.z;
@@ -521,7 +521,8 @@ function*walk(units,speed){let busy=true;while(busy){const dt=yield;busy=false;f
    if(o.position.z>19){const bx=o.position.x,bz=o.position.z;collide(o.position,.4);if(Math.hypot(o.position.x-bx,o.position.z-bz)>s*.5){o.position.x-=dz/d*s;o.position.z+=dx/d*s;collide(o.position,.4);if((u.n=(u.n||0)+1)>200){u.n=0;path.shift()}}}}
   constrainCrew(o);
   if(o.userData.step)o.userData.step(Math.hypot(o.position.x-px,o.position.z-pz),dt);
-  else{const t=performance.now()/120;o.limbs.slice(0,2).forEach((l,i)=>l.rotation.x=Math.sin(t+(i?3.14:0))*.5)}}}
+  else{const t=performance.now()/120;o.limbs.slice(0,2).forEach((l,i)=>l.rotation.x=Math.sin(t+(i?3.14:0))*.5)}
+  if(u.onStep?.(o))path.length=0}}
  for(let t=0;t<.3;){const dt=yield;t+=dt;units.forEach(u=>u.o.userData.step&&u.o.userData.step(0,dt))}}
 function*pause(s,f){for(let t=0;t<s;){const dt=yield;t+=dt;f&&f(t,dt)}}
 const ease=k=>k*k*(3-2*k);
@@ -579,41 +580,43 @@ function updatePatients(dt){for(const p of [...G.patients]){p.time+=dt;const t=p
    if(k>.75)p.fighter.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(t*7+(i?Math.PI:0))*.18*clamp((k-.75)/.25,0,1));
    if(k>=1){p.bed.userData.patient=null;p.bed.remove(p.mesh);p.mesh.visible=false;H.g.attach(H.vial);H.vial.position.set(-.8*H.face,.78,-.45);p.fighter.skins?.forEach(o=>{scene.remove(o.m);o.m.geometry.dispose()});p.fighter.skins=null;G.patients.splice(G.patients.indexOf(p),1)}}}}
 function*carryCorpse(){G.corpse=null;
- const halves=G.E.split?[[G.E.torso,G.E.head,G.E.armR,G.E.left],[G.E.hips,...G.E.legs]]:[[G.E.torso,G.E.head,G.E.armR,G.E.left,...G.E.legs]];
- const wp=o=>o.getWorldPosition(V(0,0,0)),mid=l=>l.reduce((v,o)=>v.add(wp(o)),V(0,0,0)).divideScalar(l.length);
- const loads=halves.map((list,n)=>{const main=list.filter(o=>o&&(o===G.E.torso||o===G.E.hips||G.E.legs.includes(o))),p=mid(main),legs=main.filter(o=>G.E.legs.includes(o));
-  const d=G.E.split?(n?wp(G.E.hips).sub(mid(legs)):wp(G.E.head).sub(wp(G.E.torso))):wp(G.E.torso).sub(mid(legs)),c=new THREE.Group();c.position.set(p.x,0,p.z);G.round.add(c);return{c,list,p,yaw:Math.PI-Math.atan2(d.x,d.z)}});
- const{s,men,lift}=stretcher();s.position.x=-12.4;crewPos.push(s.position);const u={o:s,men,path:[[loads[0].p.x-1.2,loads[0].p.z]]};yield*walk([u],2.6);
- s.rotation.y=0;yield*pause(.8,t=>lift(.85*(1-Math.min(1,t/.8))));
+ const wp=o=>o.getWorldPosition(V(0,0,0));
+ const body=[G.E.torso,...(G.E.split?[G.E.hips]:[]),!G.E.lost.head&&G.E.head,(!G.E.lost.arm||G.E.elbow||G.E.wrist)&&G.E.armR,!G.E.lost.left&&G.E.left,...G.E.legs.filter((_,i)=>!(G.E.lost.leg&&i===1))].filter(Boolean);
+ const p=wp(G.E.torso),load=new THREE.Group();load.position.set(p.x,0,p.z);G.round.add(load);body.forEach(o=>load.attach(o));
+ const{s,men,lift}=stretcher();s.position.x=-12.4;crewPos.push(s.position);
+ const u={o:s,men,path:[[p.x,p.z]]};yield*walk([u],2.6);
  const lean=(m,k,arm)=>{m.top.rotation.x=.48*k;m.limbs[2].rotation.x=-.8*arm;m.limbs[3].rotation.x=-.8*arm};
- for(const L of loads)for(const o of L.list)if(o)L.c.attach(o);
- const near=Math.hypot(loads[0].p.x-s.position.x,loads[0].p.z-s.position.z)<=2.1;
- if(near){
-  yield*pause(.8,t=>men.forEach(m=>lean(m,Math.min(1,t/.8),Math.min(1,t/.8))));
-  loads.forEach(L=>{s.attach(L.c);L.a=L.c.position.clone();L.r=L.c.rotation.y});
-  yield*pause(1.3,t=>{const k=Math.min(1,t/1.3);loads.forEach((L,n)=>{const to=V(0,.05,G.E.split?(n?.6:-.45):0),yaw=L.yaw-s.rotation.y;L.c.position.lerpVectors(L.a,to,k);L.c.position.y=L.a.y+(to.y-L.a.y)*k+Math.sin(k*Math.PI)*.2;L.c.rotation.y=L.r+Math.atan2(Math.sin(yaw-L.r),Math.cos(yaw-L.r))*k})});
-  yield*pause(.45,()=>men.forEach(m=>lean(m,0,0)));
- }else{
-  const carrier=men[0],grip=new THREE.Group();
-  G.round.attach(carrier);carrier.position.set(s.position.x,0,s.position.z+1.96);carrier.rotation.y=Math.PI;
-  carrier.userData.step=(dist,dt)=>{carrier.walk=(carrier.walk||0)+dist*4.4;const leg=Math.cos(carrier.walk)*.45;carrier.limbs[0].rotation.x=leg;carrier.limbs[1].rotation.x=-leg};
-  const toward=V(s.position.x-loads[0].p.x,0,s.position.z-loads[0].p.z).normalize();
-  const pickup=[loads[0].p.x+toward.x*.7,loads[0].p.z+toward.z*.7];
+ yield*pause(.7,t=>{const k=ease(Math.min(1,t/.7));lift(.85-.45*k);men.forEach(m=>lean(m,k,k))});
+ s.attach(load);load.position.set(0,.05,0);
+ yield*pause(.7,t=>{const k=ease(Math.min(1,t/.7));lift(.4+.45*k);men.forEach(m=>lean(m,1-k,1-k))});
+ let placed=0;
+ while(true){
+  const candidates=G.bodies.filter(b=>!b.item&&!b.rest&&Math.hypot(b.mesh.position.x,b.mesh.position.z)<=12.4);
+  if(candidates.length){yield*pause(.1);continue}
+  const b=G.bodies.find(b=>!b.item&&b.rest&&Math.hypot(b.mesh.position.x,b.mesh.position.z)<=12.4);if(!b)break;
+  const part=b.mesh,partPos=part.getWorldPosition(V(0,0,0)),carrier=men[1];
+  lift(.85);s.rotation.x=.36;
+  s.updateMatrixWorld(true);G.round.attach(carrier);carrier.position.y=0;carrier.rotation.x=0;
+  carrier.userData.step=(dist,dt)=>{carrier.walk=(carrier.walk||0)+dist*4.4;const leg=Math.cos(carrier.walk)*.45;carrier.limbs[0].rotation.x=leg;carrier.limbs[1].rotation.x=-leg;
+   if(carrier.userData.carryingPart){poseArmTo(carrier,0,V(-.3,.76,.2));poseArmTo(carrier,1,V(.34,1.02,0))}};
+  const dx=carrier.position.x-partPos.x,dz=carrier.position.z-partPos.z,d=Math.hypot(dx,dz)||1;
+  const pickup=[partPos.x+dx/d*.35,partPos.z+dz/d*.35];
   yield*walk([{o:carrier,path:[pickup]}],2.4);
-  carrier.rotation.y=Math.atan2(loads[0].p.x-carrier.position.x,loads[0].p.z-carrier.position.z);
-  yield*pause(.7,t=>lean(carrier,Math.min(1,t/.7),Math.min(1,t/.7)));
-  grip.position.set(0,-.62,.08);carrier.limbs[2].add(grip);
-  for(const L of loads){grip.attach(L.c);L.a=L.c.position.clone()}
-  yield*pause(.8,t=>{const k=Math.min(1,t/.8);lean(carrier,1-.9*k,1-.25*k);loads.forEach((L,n)=>L.c.position.lerpVectors(L.a,V(0,-.65,n?.25:0),k))});
-  yield*walk([{o:carrier,path:[[s.position.x+.8,s.position.z]]}],2.1);
-  for(const L of loads){s.attach(L.c);L.a=L.c.position.clone();L.r=L.c.rotation.y}
-  yield*pause(1.2,t=>{const k=Math.min(1,t/1.2);loads.forEach((L,n)=>{const to=V(0,.05,G.E.split?(n?.6:-.45):0),yaw=L.yaw-s.rotation.y;L.c.position.lerpVectors(L.a,to,k);L.c.rotation.y=L.r+Math.atan2(Math.sin(yaw-L.r),Math.cos(yaw-L.r))*k})});
-  s.attach(carrier);carrier.position.set(0,0,1.96);carrier.rotation.set(0,Math.PI,0);carrier.top.rotation.x=0;carrier.limbs[2].rotation.x=carrier.limbs[3].rotation.x=0;
-  yield*pause(.45,()=>lean(men[1],0,0));
+  carrier.rotation.y=Math.atan2(partPos.x-carrier.position.x,partPos.z-carrier.position.z);
+  yield*pause(.6,t=>{const k=ease(Math.min(1,t/.6));lean(carrier,k,k);poseArmTo(carrier,0,V(-.13,.14,.12));poseArmTo(carrier,1,V(.13,.14,.12))});
+  G.bodies=G.bodies.filter(o=>o!==b);carrier.hands[0].attach(part);part.position.set(0,0,.12);carrier.userData.carryingPart=true;
+  yield*pause(.6,t=>{const k=1-ease(Math.min(1,t/.6));lean(carrier,k,k);poseArmTo(carrier,0,V(-.3,.76,.2));poseArmTo(carrier,1,V(.34,1.02,0))});
+  yield*walk([{o:carrier,path:[[s.position.x,s.position.z-1.7]]}],2.4);
+  carrier.rotation.y=Math.atan2(s.position.x-carrier.position.x,s.position.z-carrier.position.z);
+  yield*pause(.6,t=>{const k=ease(Math.min(1,t/.6));lean(carrier,k,k);poseArmTo(carrier,0,V(-.13,.14,.12));poseArmTo(carrier,1,V(.13,.14,.12))});
+  s.attach(part);part.position.set(placed%2?.22:-.22,.09,.55+Math.floor(placed/2)*.28);placed++;carrier.userData.carryingPart=false;
+  yield*pause(.6,t=>{const k=1-ease(Math.min(1,t/.6));lean(carrier,k,k);poseArmTo(carrier,0,V(-.3,.76,.2));poseArmTo(carrier,1,V(.34,1.02,0))});
  }
- yield*pause(1,t=>lift(.85*Math.min(1,t)));
+ yield*pause(.6,t=>{const k=ease(Math.min(1,t/.6));s.rotation.x=.36*(1-k);lift(.85)});
+ s.attach(men[1]);men[1].position.set(0,-.85,-1.96);men[1].rotation.set(0,0,0);men[1].top.rotation.x=0;men[1].userData.carryingPart=false;
+ yield*pause(.45,()=>men.forEach(m=>lean(m,0,0)));
  u.path=[[ARENA_GATE.x,ARENA_GATE.insideZ],[ARENA_GATE.x,ARENA_GATE.outsideZ]];yield*walk([u],1.8);
- G.round.remove(s);loads.forEach(L=>L.c.visible=false);G.E.skins&&G.E.skins.forEach(o=>o.m.visible=false)}
+ G.round.remove(s);load.visible=false;G.E.skins&&G.E.skins.forEach(o=>o.m.visible=false)}
 export function*cleaners(){yield*pause(4.5);if(G.corpse)yield*carryCorpse()}
 const BM=()=>[stains,streaks,specks,prints,gore,domes,walls];
 function bloodSpots(){const out=[],M_=new THREE.Matrix4(),p=V(0,0,0),q=new THREE.Quaternion(),sc=V(0,0,0);
@@ -629,12 +632,10 @@ function*wipe(x,z,r){const spots=bloodSpots().filter(b=>Math.hypot(b.x-x,b.z-z)<
  return saved.length}
 function scrub(){for(const m of BM()){for(let i=0;i<m.count;i++)m.setMatrixAt(i,ZERO);m.count=0;m.instanceMatrix.needsUpdate=true}
  steps.forEach(o=>o.m.visible=false);puddles.forEach(o=>{o.visible=false;o.scale.setScalar(1)});pools.length=0;G.drops=[];G.decals=[];G.grow=[];G.fountains=[];G.arteries=[];G.printN=G.stainN=G.smallN=G.streakN=G.domeN=G.wallN=0;if(G.P)G.P.bloody=0;if(G.E)G.E.bloody=0}
-function chest(g,x,z){const c=new THREE.Group();c.position.set(x,0,z);g.add(c);
- mk(box,0x55331a,c,0,.22,0,.95,.44,.72);for(const x of[-.47,.47])mk(box,0x8a5a2a,c,x,.24,0,.06,.5,.76);
- for(const z of[-.35,.35])mk(box,0x8a5a2a,c,0,.24,z,.95,.5,.06);
- const lid=new THREE.Group();lid.position.set(0,.49,-.35);c.add(lid);mk(box,0x6b4a2a,lid,0,0,.35,.95,.08,.72);c.userData.lid=lid;
- for(const x of[-.49,.49])mk(box,0xa67c2a,c,x,.31,0,.035,.07,.28);
- lid.rotation.x=-1.25;c.userData.collisionRadius=.8;
+function crate(group){const c=new THREE.Group();c.position.set(0,.95,.42);group.add(c);
+ mk(box,0x55331a,c,0,.02,0,.55,.04,.35);
+ for(const x of[-.2575,.2575])mk(box,0x8a5a2a,c,x,.145,0,.035,.21,.35);
+ for(const z of[-.1575,.1575])mk(box,0x6b4a2a,c,0,.145,z,.48,.21,.035);
  return c}
 function*sweeper(){const g=new THREE.Group();G.round.add(g);yield*pause(8);
  const w=man(g,-12.4,1.2,0x5a4a36,true),rake=new THREE.Group();rake.position.set(0,-.04,0);rake.rotation.x=-.22;w.hands[0].add(rake);mk(cyl,0x6b4a2a,rake,0,-.34,0,.06,.82,.06);mk(box,0x7a5a30,rake,0,-.73,0,.62,.1,.18);crewPos.push(w.position);
@@ -646,40 +647,30 @@ function*sweeper(){const g=new THREE.Group();G.round.add(g);yield*pause(8);
   w.top.rotation.x=.12;w.limbs[2].rotation.x=-.7;w.forearms[0].rotation.x=.35;rake.rotation.x=-.22;
   const n=yield*wipe(t.x,t.z,1.8);if(n)G.cleaning.blood+=n;
   yield*pause(.2,k=>{rake.rotation.x=-.22+Math.sin(k*11)*.22;w.top.rotation.x=.12+Math.sin(k*11)*.04});w.limbs[2].rotation.x=w.forearms[0].rotation.x=0;w.top.rotation.x=0}
- scrub();w.hands[0].remove(rake);G.cleaning.phase='chest';
- const boxItem=chest(G.round,ARENA_GATE.x,ARENA_GATE.outsideZ-.4);G.cleaning.chest=boxItem;
- yield*walk([{o:w,path:[[ARENA_GATE.x,ARENA_GATE.insideZ],[ARENA_GATE.x,ARENA_GATE.outsideZ-.4]]}],3.2);
- w.rotation.y=Math.PI;setCarryArms(w);
- const start=boxItem.getWorldPosition(V(0,0,0)),hand=V(0,0,0);
- yield*pause(.75,t=>{const k=ease(Math.min(1,t/.75));w.top.rotation.x=.22*k;w.limbs[2].rotation.x=-.35*k;w.limbs[3].rotation.x=-.35*k;hand.copy(w.top.localToWorld(V(0,.65,0)));boxItem.position.lerpVectors(start,hand,k)});
- setCarryArms(w);holdBox(w,boxItem);w.carryingBox=true;
+ scrub();w.hands[0].remove(rake);G.cleaning.phase='weapons';
+ const boxItem=crate(w);G.cleaning.chest=boxItem;w.carryingBox=true;setCarryArms(w);
  w.userData.step=(dist,dt)=>{w.walk=(w.walk||0)+dist*4.4;const leg=Math.cos(w.walk)*.38;w.limbs[0].rotation.x=leg;w.limbs[1].rotation.x=-leg;w.top.position.y=Math.abs(Math.sin(w.walk))*.025;
-  if(w.carryingBox)setCarryArms(w);else if(w.itemHeld){poseArmTo(w,0,V(-.42,.78,.08));poseArmTo(w,1,V(.36,1.05,-.08));w.forearms[1].rotation.x=.25}else{poseArmTo(w,0,V(-.34,1.02,0));poseArmTo(w,1,V(.34,1.02,0))}};
- yield*walk([{o:w,path:[[ARENA_GATE.x,ARENA_GATE.insideZ]]}],3.1);
- w.rotation.y=0;G.round.attach(boxItem);boxItem.position.set(ARENA_GATE.x,.02,ARENA_GATE.insideZ);boxItem.rotation.set(0,0,0);w.top.rotation.x=0;w.top.position.y=0;w.carryingBox=false;
- G.cleaning.phase='weapons';
+  if(w.carryingBox)setCarryArms(w);else if(w.itemHeld){poseArmTo(w,0,V(-.29,.76,.42));poseArmTo(w,1,V(.29,.95,.42),.18)}else setCarryArms(w)};
  while(G.items.length){
   const it=G.items.reduce((a,b)=>Math.hypot(a.mesh.position.x-w.position.x,a.mesh.position.z-w.position.z)<Math.hypot(b.mesh.position.x-w.position.x,b.mesh.position.z-w.position.z)?a:b);
   const x=it.mesh.position.x,z=it.mesh.position.z;yield*walk([{o:w,path:[[x,z]]}],3.2);w.rotation.y=Math.atan2(x-w.position.x,z-w.position.z);
-  yield*pause(.6,t=>{const k=ease(Math.min(1,t/.6));w.top.rotation.x=.38*k;w.limbs[2].rotation.x=-.75*k;w.forearms[0].rotation.x=.55*k});
-  G.bodies=G.bodies.filter(b=>b.item!==it);G.round.attach(it.mesh);const from=it.mesh.position.clone();
-  const handPos=w.hands[0].getWorldPosition(V(0,0,0));
-  yield*pause(.65,t=>{const k=ease(Math.min(1,t/.65));it.mesh.position.lerpVectors(from,handPos,k)});
-  w.hands[0].attach(it.mesh);it.mesh.position.set(0,0,0);it.mesh.rotation.set(0,0,0);w.itemHeld=true;
+  yield*pause(.6,t=>{const k=ease(Math.min(1,t/.6));w.top.rotation.x=.38*k;poseArmTo(w,0,V(-.34,.22,.28));poseArmTo(w,1,V(.29,.95,.42),.18)});
+  G.bodies=G.bodies.filter(b=>b.item!==it);w.hands[0].attach(it.mesh);it.mesh.position.set(0,0,.08);w.itemHeld=true;
+  yield*pause(.6,t=>{const k=ease(Math.min(1,t/.6));w.top.rotation.x=.38*(1-k);poseArmTo(w,0,V(-.34+.05*k,.22+.54*k,.28+.14*k));poseArmTo(w,1,V(.29,.95,.42),.18)});
   const dest=boxItem.getWorldPosition(V(0,0,0));yield*walk([{o:w,path:[[dest.x,dest.z]]}],3.2);
-  boxItem.attach(it.mesh);const index=G.cleaning.weapons,col=index%3,row=Math.floor(index/3),target=V((col-1)*.24,.5+row*.1,(col-1)*.16),start=it.mesh.position.clone(),fromRot=it.mesh.quaternion.clone();
+  boxItem.attach(it.mesh);const index=G.cleaning.weapons,col=index%3,row=Math.floor(index/3),target=V((col-1)*.16,.06+row*.06,(col-1)*.08),start=it.mesh.position.clone(),fromRot=it.mesh.quaternion.clone();
   const toRot=new THREE.Quaternion().setFromEuler(new THREE.Euler(1.05+Math.sin(index*2.1)*.22,Math.cos(index*1.7)*.2,index*.73)),scale=it.mesh.scale.clone(),factor=(it.k===4||it.k===5)? .34:(it.k===3||it.k===7)? .48:.58,loadedScale=scale.clone().multiplyScalar(factor);
   yield*pause(.55,t=>{const k=ease(Math.min(1,t/.55));it.mesh.position.lerpVectors(start,target,k);it.mesh.scale.lerpVectors(scale,loadedScale,k);
    it.mesh.quaternion.copy(fromRot).slerp(toRot,k)});
   w.itemHeld=false;G.items.splice(G.items.indexOf(it),1);G.bodies=G.bodies.filter(b=>b.item!==it);G.cleaning.weapons++;
   yield*pause(.45,t=>{const k=1-ease(Math.min(1,t/.45));w.top.rotation.x=.38*k;w.limbs[2].rotation.x=-.75*k;w.forearms[0].rotation.x=.55*k});
  }
- const pos=boxItem.getWorldPosition(V(0,0,0));yield*walk([{o:w,path:[[pos.x,pos.z]]}],2.8);
- const ground=boxItem.getWorldPosition(V(0,0,0));G.round.attach(boxItem);boxItem.position.set(ARENA_GATE.x,.02,ARENA_GATE.insideZ);boxItem.rotation.set(0,0,0);
- yield*pause(.75,t=>{const k=ease(Math.min(1,t/.75));w.limbs[2].rotation.x=-.35*(1-k);w.limbs[3].rotation.x=-.35*(1-k);hand.copy(w.top.localToWorld(V(0,.65,0)));boxItem.position.lerpVectors(ground,hand,k)});
- w.top.rotation.x=0;setCarryArms(w);holdBox(w,boxItem);w.carryingBox=true;
- yield*walk([{o:w,path:[[ARENA_GATE.x,ARENA_GATE.insideZ],[ARENA_GATE.x,ARENA_GATE.outsideZ]]}],2.7);
- w.hands[0].remove(boxItem);G.round.remove(w);
+ w.userData.serviceExit=true;
+ yield*walk([{o:w,path:[[SERVICE_DOOR.insideX,SERVICE_DOOR.z],[SERVICE_DOOR.outsideX,SERVICE_DOOR.z]],onStep:o=>{
+  if(o.position.x>SERVICE_DOOR.x)return false;
+  boxItem.removeFromParent();scene.remove(boxItem);G.round.remove(boxItem);
+  w.removeFromParent();scene.remove(w);G.round.remove(w);
+  g.removeFromParent();scene.remove(g);G.round.remove(g);return true}}],2.7);
  G.cleaning.phase='return'}
 function*both(...g){g.forEach(x=>x.next());let dt=yield;while(g.length){g=g.filter(x=>!x.next(dt).done);dt=yield}}
 export function startCrew(make){G.S.dirty=1;save();G.cleaning={phase:'body',blood:0,weapons:0,done:false};crewPos.length=0;crewGen=both(make(),sweeper());crewGen.round=G.round;crewGen.next()}
