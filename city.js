@@ -1,11 +1,11 @@
 // Открытый Рим, море, дом, жители, персонал арены
 // Первая строка задаёт порядок загрузки модулей, не удаляйте и не переставляйте её
-import './combat.js';
-import { $, G, R, REC, TOUCH, V, clamp, rep, save } from './state.js';
-import { gateSound, noise, roar, thud, worldAudio } from './audio.js';
-import { D, TEX, armsM, bandM, beardM, blot, bodiesM, box, cam, canvasTex, clouds, cone, cyl, daytime, domes, fire, floor, folds, glowTex, gore, grain, hairM, headsM, hemM, lathe, limb, mat, mats, mk, place, points, pool, pools, prints, puff, rayGeo, rayMat, scene, sky, sph, stains, steps, stroke, sun, walls, wing } from './arena.js';
-import { chargeEnd, clampArena, hands, note, puddles, showWeapons, specks, streaks, weapon } from './combat.js';
-import { act, panelOpen, spot, upgrades } from './ui.js';
+import './combat.js?v=5';
+import { $, G, R, REC, TOUCH, V, clamp, rep, save } from './state.js?v=5';
+import { gateSound, noise, roar, thud, worldAudio } from './audio.js?v=5';
+import { D, TEX, armsM, bandM, beardM, blot, bodiesM, box, cam, canvasTex, clouds, cone, cyl, daytime, domes, fire, floor, folds, glowTex, gore, grain, hairM, headsM, hemM, lathe, limb, mat, mats, mk, place, points, pool, pools, prints, puff, rayGeo, rayMat, scene, sky, sph, stains, steps, stroke, sun, walls, wing } from './arena.js?v=5';
+import { chargeEnd, clampArena, hands, note, puddles, showWeapons, specks, streaks, weapon } from './combat.js?v=5';
+import { act, panelOpen, spot, upgrades } from './ui.js?v=5';
 
 let skyT=0;
 let doorOpen=false;

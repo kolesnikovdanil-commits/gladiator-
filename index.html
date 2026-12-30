@@ -201,7 +201,7 @@ h1{margin:4px;font-size:clamp(24px,6vw,46px);color:#d9ae5f}
   const loadGame = () => {
     const game = document.createElement('script');
     game.type = 'module';
-    game.src = './main.js?v=4';
+    game.src = './main.js?v=5';
     game.onerror = () => window.reportStartupError('Не удалось загрузить игровой модуль', game.src, 0);
     document.body.appendChild(game);
   };
